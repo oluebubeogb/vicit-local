@@ -355,7 +355,7 @@ export default function AttendanceRegisterPage() {
             }}
           />
         </div>
-        {platform && (
+        {platform && (data?.facets?.agencies || []).length > 1 && (
           <select className="input !w-auto !py-2 text-sm" value={orgId} aria-label="Agency" onChange={(e) => { setOrgId(e.target.value); setPage(1); }}>
             <option value="">All agencies</option>
             {(data?.facets?.agencies || []).map((a: any) => (
@@ -384,7 +384,7 @@ export default function AttendanceRegisterPage() {
         <select className="input !w-auto !py-2 text-sm" value={role} aria-label="Role" onChange={(e) => { setRole(e.target.value); setPage(1); }}>
           <option value="">All roles</option>
           <option value="STAFF">Staff</option>
-          <option value="ADMIN">Agency Admin</option>
+          <option value="ADMIN">Admin</option>
           <option value="GATE">Gate Officer</option>
         </select>
         <select className="input !w-auto !py-2 text-sm" value={status} aria-label="Status" onChange={(e) => { setStatus(e.target.value); setPage(1); }}>

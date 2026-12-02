@@ -27,18 +27,22 @@ Copy `.env.example` to `.env` on the server only. Secrets never go in git.
 
 Then: `docker compose up -d --build`. The backend runs migrations and the seed on start.
 
-The seed creates only the Super Admin (from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`), the agency, and default gates at location **Headquarters**:
+The seed creates the Super Admin (from `ADMIN_EMAIL` / `ADMIN_PASSWORD`), the agency (DHQ crest and colours) and the gates at **Defence Headquarters** (v35):
 
-- **Main Gate** (checkpoint 1) with two points: **North Main Gate** and **South Main Gate**
-- **Agency Gate** (checkpoint 2)
+- **North Gate** + **South Gate**: checkpoint 1, drive-in. One synced pair.
+- **Main Entrance** + **General Entrance**: checkpoint 2, walk-in. One synced pair.
 
-Rename or delete them in **Locations**. Deleted gates are not re-created on restart.
+A guest may exit at either gate of a pair. If belongings were withheld at the entry gate, only that gate can release them, and exit at the other gate is blocked ("Belongings held at North Gate"). Rename or delete gates in **Locations**; they are not re-created.
+
+With `SEED_USER_PASSWORD` set, it also creates `admin@`, `met@`, `get@`, `sgate@`, `ngate@`, `staff1@`, `staff2@` (`@dhq.vicit`). `SEED_DEMO_DATA=true` adds about 26 sample visits once (AI-generated guest photos). Clear them with **Platform → Demo data → Clear demo data** before going live.
 
 Roles: Super Admin, Agency Admin, Staff, Gate Officer.
 
 Colours and logo: sign in as Super Admin → **Branding**. Nothing is hardcoded.
 
 ## 3. HTTPS on the LAN (needed for the gate camera)
+
+**v34:** the bundled Caddy + Technitium setup does all of this for you. See `INTRANET_HTTPS_DNS.md` (`docker-compose.intranet.yml`). The manual steps below are for your own proxy or PKI.
 
 Browsers only open the camera on HTTPS (or localhost).
 

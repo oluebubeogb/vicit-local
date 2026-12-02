@@ -39,7 +39,7 @@ services:
       ENABLE_PUSH: ${ENABLE_PUSH:-false}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@vicit.local}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@dhq.vicit}
       SMS_PROVIDER: ${SMS_PROVIDER:-}
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
@@ -49,6 +49,9 @@ services:
       ORGANIZATION: ${ORGANIZATION:-}
       ORGANIZATION_CODE: ${ORGANIZATION_CODE:-}
       SINGLE_AGENCY_CODE: ${SINGLE_AGENCY_CODE:-}
+      # v35: seeded DHQ accounts (password from env only) + demo activity
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
       EXTERNAL_HOST_SMS: ${EXTERNAL_HOST_SMS:-false}
       HOST_DIGEST_SECONDS: ${HOST_DIGEST_SECONDS:-60}
       OVERSTAY_ALERTS: ${OVERSTAY_ALERTS:-true}
@@ -79,14 +82,14 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
-        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Vicit Llog}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-DHQ Vicit}
     restart: unless-stopped
     depends_on:
       - backend
     environment:
       # Runtime fallbacks (NEXT_PUBLIC_* are mainly build-time)
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
-      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Vicit Llog}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-DHQ Vicit}
       # Server-side URL the Next server uses to read branding for the dynamic PWA manifest
       API_INTERNAL_URL: ${API_INTERNAL_URL:-http://backend:4000}
       PORT: "3000"

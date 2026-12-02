@@ -1,5 +1,7 @@
 # Vicit Llog – Phase 1 + Phase 2
 
+> **Offline intranet (Windows PC, HTTPS, local DNS):** see `INTRANET_HTTPS_DNS.md`. Server/LAN notes are in `INTRANET_DEPLOY.md`.
+
 **Premium Visitor Access \& Exit Control Platform**
 
 Mobile-first PWA for organisation visitor management.
@@ -108,7 +110,7 @@ v33: in-app (WebRTC) calls were removed. The gate page offers a **Phone call** b
 - iOS launch images are static PNGs. Regenerate them in your brand colours with:
 
   ```bash
-  cd frontend && node scripts/generate-pwa-assets.mjs "#2563eb" "#1e40af"
+  cd frontend && node scripts/generate-pwa-assets.mjs "#1f3a8a" "#2b9fe0"
   ```
 
 - UI building blocks live in `frontend/src/components/ui` (Tooltip/InfoTip, Sheet, StatusPill,

@@ -35,7 +35,7 @@ export default function BlacklistPage() {
     e.preventDefault();
     try {
       await api.addBlacklist(form);
-      setMsg({ tone: 'success', text: viewer?.role === 'SUPER_ADMIN' ? 'Added to the platform-wide blacklist — all agencies will be alerted on a match' : 'Added to blacklist — gate officers will be alerted on a match' });
+      setMsg({ tone: 'success', text: 'Added to blacklist — gate officers will be alerted on a match' });
       setShowForm(false);
       setForm({ fullName: '', idNumber: '', phone: '', reason: '' });
       load();

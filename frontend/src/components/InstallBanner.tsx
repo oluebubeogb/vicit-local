@@ -23,7 +23,7 @@ export default function InstallBanner({ variant = 'profile', className = '' }: P
   const [isIos, setIsIos] = useState(false);
   const [showIosSheet, setShowIosSheet] = useState(false);
   const { brand } = useBrand();
-  const appName = brand.name || 'Vicit Llog';
+  const appName = brand.name || 'DHQ Vicit';
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

@@ -1,6 +1,6 @@
 /* Vicit Llog service worker — offline app shell + asset cache + optional Web Push (VAPID).
  * v33 intranet: pages, fonts and static assets load offline; actions still need the local API. */
-const CACHE = 'vicit-llog-1.0.1-v33';
+const CACHE = 'vicit-llog-1.0.1-v35';
 const ASSETS = ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/fonts/inter-var-latin.woff2'];
 // App shell pages warmed on install (each page is also cached when visited).
 const SHELL = ['/', '/login', '/gate', '/dashboard', '/notifications', '/profile'];

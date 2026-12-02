@@ -35,6 +35,7 @@ import PhotoGallery, { GalleryImage } from '@/components/PhotoGallery';
 import CaptureThumbGrid from '@/components/CaptureThumbGrid';
 import { PhoneCallLink } from '@/components/CallButtons';
 import CheckpointTracker from '@/components/CheckpointTracker';
+import CheckpointRows from '@/components/CheckpointRows';
 import { GatePassPanel, TagsOutPanel, PassItemHistory, PassPdfButtons, PassPreviewSheet, hostDestination, type GatePassProtocol } from '@/components/GatePass';
 import { fmtDate, MODE_LABEL } from '@/lib/format';
 import {
@@ -1097,16 +1098,15 @@ export default function GatePage() {
                 </div>
               )}
 
-              {(v.gateVisits || []).length > 0 && <div className="space-y-2">
-                {v.gateVisits.map((event: any) => <div key={event.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <div className="flex items-center justify-between gap-2"><b className="text-xs text-slate-700">{event.gate?.name || 'Checkpoint'} · {event.direction === 'EXIT' ? 'Exit' : 'Entry'}</b><span className={`text-[10px] font-bold ${event.decision==='DENIED'?'text-rose-700':'text-emerald-700'}`}>{event.decision}</span></div>
-                  {(() => {
+              {(v.gateVisits || []).length > 0 && (
+                <CheckpointRows visits={v.gateVisits} renderExtra={(event: any) => {
                     const shots: GalleryImage[] = [
                       ...(event.evidencePhotos || []).map((path: string, i: number) => ({ src: particularPhoto(path), alt: `Evidence ${i + 1}` })),
                       ...(event.particulars || []).filter((x: any) => x.imagePath).map((x: any) => ({ src: particularPhoto(x.imagePath), alt: x.description })),
                     ];
                     const withheld = (event.particulars || []).filter((x: any) => x.kind === 'WITHHELD');
                     const allowed = (event.particulars || []).filter((x: any) => x.kind === 'ALLOWED');
+                    if (!withheld.length && !allowed.length && !shots.length) return null;
                     return <>
                       {withheld.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{withheld.map((x: any) => {
                         const holdingGateId = event.gateId || event.gate?.id;
@@ -1130,9 +1130,8 @@ export default function GatePage() {
                       {allowed.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{allowed.map((x: any) => <span key={x.id} className="chip !bg-emerald-50 !text-emerald-800">{x.description}</span>)}</div>}
                       {shots.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{shots.map((shot, i) => <button type="button" key={`${shot.src}-${i}`} onClick={() => setGallery({ images: shots, index: i })} className="overflow-hidden rounded-lg border border-slate-200"><img src={shot.src} alt={shot.alt || 'Checkpoint photo'} className="aspect-square w-full object-cover"/></button>)}</div>}
                     </>;
-                  })()}
-                </div>)}
-              </div>}
+                }} />
+              )}
 
                 {v.status === 'INVITED' && !v.photoPath && !cancelled && (
                     <button type="button" className="chip-action w-full !py-2.5" onClick={() => document.querySelector('[data-testid="no-contact-capture"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>

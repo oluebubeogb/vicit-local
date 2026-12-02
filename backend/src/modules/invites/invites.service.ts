@@ -18,6 +18,7 @@ import { isValidEmail } from '../../common/utils/email';
 import { publicFrontendBase } from '../../common/utils/urls';
 import { allowedEntryModes, cleanPlate, cleanVehicleDetails, vehicleMode } from '../../common/utils/entry-modes';
 import { fmtAppTime, isPast, parseAppDateTime } from '../../common/utils/app-time';
+import { inviteHostName, resolveHostRecipient } from '../../common/utils/invite-host';
 
 @Injectable()
 export class InvitesService {
@@ -232,8 +233,10 @@ export class InvitesService {
       },
     });
     if (!invite) throw new NotFoundException('Invite not found');
+    const recipient = await resolveHostRecipient(this.prisma, invite);
     const ok =
       invite.hostId === actor.id ||
+      recipient?.userId === actor.id ||
       (actor.role === Role.ADMIN && invite.organisationId === actor.orgId) ||
       actor.role === Role.SUPER_ADMIN;
     if (!ok) throw new ForbiddenException('Only the host or an admin can change this invite');
@@ -269,16 +272,17 @@ export class InvitesService {
         eyebrow: 'Visit cancelled',
         title: `Hello ${v.fullName}, your visit has been cancelled`,
         paragraphs: [
-          `${invite.host.fullName} has cancelled the visit "${invite.purpose}". Your gate pass will no longer be accepted.`,
+          `${inviteHostName(invite)} has cancelled the visit "${invite.purpose}". Your gate pass will no longer be accepted.`,
           ...(note ? [`Reason: ${note}`] : []),
         ],
-        facts: [['Host', invite.host.fullName], ['Was scheduled for', when || null]],
+        facts: [['Host', inviteHostName(invite)], ['Was scheduled for', when || null]],
       });
       if (r.ok) sent.push(v.email);
     }
-    if (invite.hostId !== actor.id) {
+    const recipient = await resolveHostRecipient(this.prisma, invite);
+    if (recipient && recipient.userId !== actor.id) {
       await this.notifications.create({
-        userId: invite.hostId,
+        userId: recipient.userId,
         title: 'Invite cancelled',
         body: `Your invite "${invite.purpose}" was cancelled by an administrator.${note ? ` ${note}` : ''}`,
         meta: { type: 'INVITE_CANCELLED', inviteId },
@@ -331,29 +335,32 @@ export class InvitesService {
         subject: `Visit rescheduled: ${invite.purpose}`,
         eyebrow: 'New date & time',
         title: `Hello ${v.fullName}, your visit has moved`,
-        paragraphs: [`${invite.host.fullName} has postponed "${invite.purpose}". Please come at the new time below.`, ...(note ? [`Note: ${note}`] : [])],
+        paragraphs: [`${inviteHostName(invite)} has postponed "${invite.purpose}". Please come at the new time below.`, ...(note ? [`Note: ${note}`] : [])],
         facts: [['New date & time', fmtAppTime(next)], ['Previously', previous ? fmtAppTime(previous) : null], ['Gate passphrase', invite.passphrase]],
         button: { href: link, label: v.photoPath ? 'View my gate pass' : 'Complete registration' },
       });
       if (r.ok) sent.push(v.email);
     }
-    await this.notifications.create({
-      userId: invite.hostId,
-      title: 'Visit postponed',
-      body: `"${invite.purpose}" now takes place ${fmtAppTime(next)}.${sent.length ? ` ${sent.length} guest${sent.length === 1 ? '' : 's'} emailed.` : ''}`,
-      meta: { type: 'INVITE_POSTPONED', inviteId, expectedAt: next.toISOString() },
-      channels: ['in_app'],
-    }).catch(() => {});
-    if (invite.host.email && this.mail.isEnabled()) {
-      await this.mail.sendNotice({
-        to: invite.host.email,
-        organisationId: invite.organisationId,
-        subject: `Visit postponed: ${invite.purpose}`,
-        eyebrow: 'Postponed',
-        title: `Your visit is now ${fmtAppTime(next)}`,
-        paragraphs: [`Guests: ${invite.visitors.map((v) => v.fullName).join(', ')}`],
-        facts: [['Previously', previous ? fmtAppTime(previous) : null]],
-      }).catch(() => null);
+    const recipient = await resolveHostRecipient(this.prisma, invite);
+    if (recipient) {
+      await this.notifications.create({
+        userId: recipient.userId,
+        title: 'Visit postponed',
+        body: `"${invite.purpose}" now takes place ${fmtAppTime(next)}.${sent.length ? ` ${sent.length} guest${sent.length === 1 ? '' : 's'} emailed.` : ''}`,
+        meta: { type: 'INVITE_POSTPONED', inviteId, expectedAt: next.toISOString() },
+        channels: ['in_app'],
+      }).catch(() => {});
+      if (recipient.email && this.mail.isEnabled()) {
+        await this.mail.sendNotice({
+          to: recipient.email,
+          organisationId: invite.organisationId,
+          subject: `Visit postponed: ${invite.purpose}`,
+          eyebrow: 'Postponed',
+          title: `Your visit is now ${fmtAppTime(next)}`,
+          paragraphs: [`Guests: ${invite.visitors.map((v) => v.fullName).join(', ')}`],
+          facts: [['Previously', previous ? fmtAppTime(previous) : null]],
+        }).catch(() => null);
+      }
     }
     await this.audit.log({ action: 'INVITE_POSTPONED', entity: 'Invite', entityId: inviteId, userId: actor.id, details: { purpose: invite.purpose, from: previous?.toISOString() || null, to: next.toISOString(), note } });
     await this.auditGuestNotified(inviteId, actor.id, 'POSTPONED', sent);
@@ -378,7 +385,7 @@ export class InvitesService {
         ],
       },
       include: {
-        visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } } }, orderBy: { occurredAt: 'asc' } }, transfers: { orderBy: { createdAt: 'asc' } } } },
+        visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } }, officer: { select: { id: true, fullName: true } } }, orderBy: { occurredAt: 'asc' } }, transfers: { orderBy: { createdAt: 'asc' } } } },
         host: { select: { id: true, fullName: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -425,6 +432,7 @@ export class InvitesService {
           WHEN 'AWAITING_APPROVAL' THEN 'pending awaiting approval' ELSE i.status::text END,
         CASE i."expectedMode"::text WHEN 'PEDESTRIAN' THEN 'on foot walking' ELSE i."expectedMode"::text END,
         array_to_string(i."guestNames", ' '),
+        i."hostName",
         h."fullName",
         l.name, l.address,
         (SELECT string_agg(concat_ws(' ', v."fullName", v.phone, v.email, v.address,
@@ -458,7 +466,7 @@ export class InvitesService {
     const invites = ids.length
       ? await this.prisma.invite.findMany({
           where: { id: { in: ids } },
-          include: { visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true } } }, orderBy: { occurredAt: 'asc' } } } }, host: { select: { id: true, fullName: true, email: true } } },
+          include: { visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true } }, officer: { select: { id: true, fullName: true } } }, orderBy: { occurredAt: 'asc' } } } }, host: { select: { id: true, fullName: true, email: true } } },
         })
       : [];
     const byId = new Map(invites.map((i) => [i.id, i]));
@@ -477,7 +485,7 @@ export class InvitesService {
     return this.prisma.invite.findMany({
       where: { organisationId: orgId },
       include: {
-        visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } } }, orderBy: { occurredAt: 'asc' } }, transfers: { orderBy: { createdAt: 'asc' } } } },
+        visitors: { include: { gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } }, officer: { select: { id: true, fullName: true } } }, orderBy: { occurredAt: 'asc' } }, transfers: { orderBy: { createdAt: 'asc' } } } },
         host: { select: { id: true, fullName: true, email: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -631,8 +639,9 @@ export class InvitesService {
     // Approved online invites now get their registration emails
     const { sent: emailsSent, failed: emailsFailed } = await this.deliverGuestInviteEmails(inviteId);
     await this.auditGuestNotified(inviteId, adminId, 'INVITE_LINK', emailsSent, emailsFailed.length ? { failed: emailsFailed.map((f) => ({ email: f.email, error: f.error })) } : undefined);
+    const approvedHost = await resolveHostRecipient(this.prisma, invite);
     await this.notifications.create({
-      userId: invite.hostId,
+      userId: approvedHost?.userId || invite.hostId,
       title: 'Invite approved',
       body: `Your invite for "${invite.purpose}" was approved${emailsSent.length ? ' and guests were emailed' : ''}.`,
       meta: { type: 'INVITE_APPROVED', inviteId },
@@ -704,7 +713,7 @@ export class InvitesService {
       include: {
         invite: { include: { host: { select: { id: true, fullName: true } }, organisation: { select: { id: true, name: true, code: true } } } },
         transfers: { orderBy: { createdAt: 'asc' } },
-        gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } } }, orderBy: { occurredAt: 'asc' } },
+        gateVisits: { include: { particulars: true, gate: { select: { id: true, name: true, sequence: true } }, officer: { select: { id: true, fullName: true } } }, orderBy: { occurredAt: 'asc' } },
       },
     });
   }

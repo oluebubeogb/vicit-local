@@ -41,3 +41,4 @@ postgres_data/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+vicit-root-ca.crt

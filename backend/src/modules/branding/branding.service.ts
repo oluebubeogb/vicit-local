@@ -1,3 +1,4 @@
+import { invalidateFeatureCache } from '../../common/features';
 import { isSingleAgency, singleAgencyCode } from '../../common/utils/single-agency';
 import { Prisma } from '@prisma/client';
 import { ALL_ENTRY_MODES, normaliseModes } from '../../common/utils/entry-modes';
@@ -26,11 +27,27 @@ const BRANDING_SELECT = {
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const SIZE = /^\d+(\.\d+)?(px|%|vh|vw|em|rem)$/i;
-export const APP_VERSION = '1.0.1-v33';
+export const APP_VERSION = '1.0.1-v35.2';
+
+export const DEFAULT_STRIPE = {
+  stripeRed: '#e3242b',
+  stripeNavy: '#1f3a8a',
+  stripeSky: '#2b9fe0',
+  stripeLeaf: '#3fa34d',
+};
+
+function stripeFrom(settings: { stripeRed?: string | null; stripeNavy?: string | null; stripeSky?: string | null; stripeLeaf?: string | null }) {
+  return {
+    stripeRed: settings.stripeRed || DEFAULT_STRIPE.stripeRed,
+    stripeNavy: settings.stripeNavy || DEFAULT_STRIPE.stripeNavy,
+    stripeSky: settings.stripeSky || DEFAULT_STRIPE.stripeSky,
+    stripeLeaf: settings.stripeLeaf || DEFAULT_STRIPE.stripeLeaf,
+  };
+}
 
 function normHex(v: unknown, field: string): string {
   const s = String(v || '').trim();
-  if (!HEX.test(s)) throw new BadRequestException(`${field} must be a hex colour like #2563eb`);
+  if (!HEX.test(s)) throw new BadRequestException(`${field} must be a hex colour like #1f3a8a`);
   if (s.length === 4) {
     return ('#' + s.slice(1).split('').map((c) => c + c).join('')).toLowerCase();
   }
@@ -119,7 +136,6 @@ export class BrandingService {
    * The platform owner (Defence Headquarters) organisation, resolved deterministically:
    * 1. the organisation whose code matches ORGANIZATION_CODE (the one the deploy seed creates),
    * 2. otherwise the organisation of the oldest active Super Admin.
-   * Never "any" Super Admin — an unordered pick could land on an agency (e.g. Air Force).
    */
   async platformOwnerOrgId(): Promise<string | null> {
     const code = singleAgencyCode() || (process.env.ORGANIZATION_CODE || '').trim();
@@ -178,10 +194,10 @@ export class BrandingService {
       ...org,
       name: org.name || platform?.name || process.env.ORGANIZATION || 'Vicit',
       logoUrl: org.logoUrl || platform?.logoUrl || null,
-      primaryColor: org.primaryColor && org.primaryColor.toLowerCase() !== '#2563eb' ? org.primaryColor : platform?.primaryColor || org.primaryColor || '#2563eb',
-      secondaryColor: org.secondaryColor && org.secondaryColor.toLowerCase() !== '#1e40af' ? org.secondaryColor : platform?.secondaryColor || org.secondaryColor || '#1e40af',
+      primaryColor: org.primaryColor && org.primaryColor.toLowerCase() !== '#1f3a8a' ? org.primaryColor : platform?.primaryColor || org.primaryColor || '#1f3a8a',
+      secondaryColor: org.secondaryColor && org.secondaryColor.toLowerCase() !== '#2b9fe0' ? org.secondaryColor : platform?.secondaryColor || org.secondaryColor || '#2b9fe0',
       primaryTextColor: org.primaryTextColor
-        || (!(org.primaryColor && org.primaryColor.toLowerCase() !== '#2563eb') ? platform?.primaryTextColor || null : null),
+        || (!(org.primaryColor && org.primaryColor.toLowerCase() !== '#1f3a8a') ? platform?.primaryTextColor || null : null),
       emailIconBg: org.emailIconBg && org.emailIconBg.toLowerCase() !== '#ffffff' ? org.emailIconBg : platform?.emailIconBg || org.emailIconBg || '#ffffff',
       footerCredit: settings.footerCredit,
       footerCreditEnabled: settings.footerCreditEnabled,
@@ -191,6 +207,9 @@ export class BrandingService {
       allowedEntryModes: normaliseModes((settings as any).allowedEntryModes),
       // v25
       superAdminCanInvite: (settings as any).superAdminCanInvite !== false,
+      // v35: feature switches
+      features: { dispatch: (settings as any).featureDispatch !== false, attendance: (settings as any).featureAttendance !== false, contractors: (settings as any).featureContractors !== false },
+      ...stripeFrom(settings as any),
       singleAgency: await this.singleAgencyInfo(),
       profileTemplates: normaliseProfileTemplates((settings as any).profileTemplates),
     };
@@ -249,15 +268,15 @@ export class BrandingService {
     const org = platformOwnerId
       ? await this.prisma.organisation.findUnique({ where: { id: platformOwnerId }, select: BRANDING_SELECT })
       : null;
-    const appName = process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog';
+    const appName = process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit';
     const title = (settings as any).loginTitle || 'Defence Headquarters';
     const agencies = await this.loginAgencies(false);
     return {
       name: title,
       appName,
       logoUrl: org?.logoUrl || null,
-      primaryColor: settings.loginPrimaryColor || org?.primaryColor || '#2563eb',
-      secondaryColor: settings.loginSecondaryColor || org?.secondaryColor || '#1e40af',
+      primaryColor: settings.loginPrimaryColor || org?.primaryColor || '#1f3a8a',
+      secondaryColor: settings.loginSecondaryColor || org?.secondaryColor || '#2b9fe0',
       primaryTextColor: org?.primaryTextColor || null,
       emailIconBg: org?.emailIconBg || '#ffffff',
       updatedAt: settings.updatedAt || org?.updatedAt || null,
@@ -266,6 +285,8 @@ export class BrandingService {
       footerCreditMobileMode: (settings as any).footerCreditMobileMode === 'STATIC' ? 'STATIC' : 'FLOATING',
       assetVersion: settings.assetVersion || APP_VERSION,
       allowedEntryModes: normaliseModes((settings as any).allowedEntryModes),
+      features: { dispatch: (settings as any).featureDispatch !== false, attendance: (settings as any).featureAttendance !== false, contractors: (settings as any).featureContractors !== false },
+      ...stripeFrom(settings as any),
       singleAgency: await this.singleAgencyInfo(),
       login: {
         logoUrl: settings.loginLogoUrl || null,
@@ -277,8 +298,8 @@ export class BrandingService {
         title,
         showLogo: (settings as any).loginLogoVisible !== false,
         headline: settings.loginHeadline || title,
-        primaryColor: settings.loginPrimaryColor || org?.primaryColor || '#2563eb',
-        secondaryColor: settings.loginSecondaryColor || org?.secondaryColor || '#1e40af',
+        primaryColor: settings.loginPrimaryColor || org?.primaryColor || '#1f3a8a',
+        secondaryColor: settings.loginSecondaryColor || org?.secondaryColor || '#2b9fe0',
       },
       agencies,
     };
@@ -453,8 +474,26 @@ export class BrandingService {
       data.allowedEntryModes = [...modes];
     }
     if (body.superAdminCanInvite !== undefined) data.superAdminCanInvite = body.superAdminCanInvite !== false;
+    if (body.features && typeof body.features === 'object') {
+      if (body.features.dispatch !== undefined) data.featureDispatch = body.features.dispatch !== false;
+      if (body.features.attendance !== undefined) data.featureAttendance = body.features.attendance !== false;
+      if (body.features.contractors !== undefined) data.featureContractors = body.features.contractors !== false;
+      invalidateFeatureCache();
+    }
     if (body.profileTemplates !== undefined) {
       data.profileTemplates = body.profileTemplates === null ? Prisma.DbNull : normaliseProfileTemplates(body.profileTemplates, true);
+    }
+    const stripeFields: Array<[keyof typeof DEFAULT_STRIPE, string]> = [
+      ['stripeRed', 'Stripe red'],
+      ['stripeNavy', 'Stripe navy'],
+      ['stripeSky', 'Stripe sky'],
+      ['stripeLeaf', 'Stripe leaf'],
+    ];
+    for (const [key, label] of stripeFields) {
+      if (body[key] !== undefined) {
+        const raw = body[key];
+        data[key] = raw === null || raw === '' ? DEFAULT_STRIPE[key] : normHex(raw, label);
+      }
     }
     data.assetVersion = `${APP_VERSION}-${Date.now().toString(36)}`;
     const settings = await this.prisma.platformSettings.update({ where: { id: 'platform' }, data });

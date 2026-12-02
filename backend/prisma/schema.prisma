@@ -75,8 +75,8 @@ model Organisation {
   code                        String                   @unique
   // White-label
   logoUrl                     String?
-  primaryColor                String?                  @default("#2563eb")
-  secondaryColor              String?                  @default("#1e40af")
+  primaryColor                String?                  @default("#1f3a8a")
+  secondaryColor              String?                  @default("#2b9fe0")
   // Text colour on primary/brand surfaces; null = auto (white or dark for contrast)
   primaryTextColor            String?
   emailIconBg                 String?                  @default("#ffffff")
@@ -229,6 +229,7 @@ model Invite {
   reminderDaySentAt  DateTime?
   reminderHourSentAt DateTime?
   hostConfirmedAt    DateTime?
+  isDemo             Boolean        @default(false)
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
@@ -328,6 +329,7 @@ model AuditLog {
   user      User?    @relation(fields: [userId], references: [id])
   ip        String?
   userAgent String?
+  isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
 }
 
@@ -478,6 +480,14 @@ model PlatformSettings {
   gatePassProtocol          GatePassProtocol       @default(NONE)
   /// v25: when false, Super Admins / Super Admin II cannot create new invites (old ones stay visible)
   superAdminCanInvite       Boolean                @default(true)
+  featureDispatch           Boolean                @default(true)
+  featureAttendance         Boolean                @default(true)
+  featureContractors        Boolean                @default(true)
+  /// v35.2: Super Admin colours for the four-band top stripe.
+  stripeRed                 String                 @default("#e3242b")
+  stripeNavy                String                 @default("#1f3a8a")
+  stripeSky                 String                 @default("#2b9fe0")
+  stripeLeaf                String                 @default("#3fa34d")
   /// v25: profile header templates (dashboard greeting, host profile card, my profile header). Null = defaults.
   profileTemplates          Json?
   createdAt                 DateTime               @default(now())

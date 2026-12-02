@@ -22,6 +22,8 @@ export class PlatformController {
   @Get('invites') invites(@CurrentUser() user: any, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('q') q?: string) { return this.service.platformInvites(user, Number(page) || 1, Number(pageSize) || 30, q || ''); }
   @Get('invites/:id') invite(@CurrentUser() user: any, @Param('id') id: string) { return this.service.platformInvite(user, id); }
   @Get('audit') audit(@CurrentUser() user: any, @Query('page') page?: string, @Query('pageSize') pageSize?: string) { return this.service.platformAudit(user, Number(page) || 1, Number(pageSize) || 40); }
+  @Get('demo-data') demoData() { return this.service.demoDataSummary(); }
+  @Post('demo-data/clear') clearDemo(@CurrentUser() user: any) { return this.service.clearDemoData(user); }
   @Get('agencies') agencies(@CurrentUser() user: any) { return this.service.agencies(user); }
   @Patch('agencies/:agencyId') updateAgency(@Param('agencyId') agencyId: string, @Body() body: any, @CurrentUser() user: any) { return this.service.updateAgency(user, agencyId, body); }
   @Post('people/:id/reset-password') resetPersonPassword(@Param('id') id: string, @CurrentUser() user: any) { return this.service.resetPersonPassword(user, id); }

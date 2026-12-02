@@ -1,0 +1,48 @@
+# v34 intranet add-on (offline HTTPS + optional local DNS). Coolify keeps using docker-compose.yml alone.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.intranet.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile dns up -d --build   # + Technitium DNS
+#
+# See INTRANET_HTTPS_DNS.md.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    environment:
+      INTRANET_HOST: ${INTRANET_HOST:-dhq.vicit}
+      INTRANET_API_HOST: ${INTRANET_API_HOST:-api.dhq.vicit}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  dns:
+    image: technitium/dns-server:latest
+    profiles: ["dns"]
+    restart: unless-stopped
+    hostname: ${TECHNITIUM_SERVER_NAME:-dns.vicit}
+    environment:
+      DNS_SERVER_DOMAIN: ${TECHNITIUM_SERVER_NAME:-dns.vicit}
+      # Set TECHNITIUM_ADMIN_PASSWORD in .env (never in git). Used on first start only.
+      DNS_SERVER_ADMIN_PASSWORD: ${TECHNITIUM_ADMIN_PASSWORD:-}
+      # Offline: answer only local zones + recursion for private clients. Add forwarders when online (optional).
+      DNS_SERVER_RECURSION: ${TECHNITIUM_RECURSION:-AllowOnlyForPrivateNetworks}
+      DNS_SERVER_FORWARDERS: ${TECHNITIUM_FORWARDERS:-}
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+      - "5380:5380/tcp"
+    volumes:
+      - technitium_data:/etc/dns
+
+volumes:
+  caddy_data:
+  caddy_config:
+  technitium_data:

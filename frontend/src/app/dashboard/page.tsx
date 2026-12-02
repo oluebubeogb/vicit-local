@@ -92,10 +92,11 @@ function StatCard({
           ink: 'text-on-brand',
         }
       : {
-          bg: 'from-amber-400 via-amber-500 to-orange-600',
+          // v35.1: DHQ red (was amber/orange)
+          bg: 'from-[#e3242b] via-[#c81e25] to-[#8f161b]',
           stroke: 'rgba(255,255,255,0.95)',
           fill: 'rgba(255,255,255,0.6)',
-          glow: 'shadow-[0_14px_34px_-12px_rgb(217_119_6/0.6)]',
+          glow: 'shadow-[0_14px_34px_-12px_rgb(227_36_43/0.55)]',
           ink: 'text-white',
         };
   const brandCard = tone === 'brand';
@@ -307,7 +308,7 @@ export default function DashboardPage() {
     { href: '/visitors', label: 'My visitors', tip: 'Everyone you have invited, with live status', icon: Users, tone: 'from-emerald-50 to-emerald-100 text-emerald-600' },
     { href: '/notifications', label: 'Alerts', tip: 'Arrivals, exits and approvals for your guests', icon: Bell, tone: 'from-violet-50 to-violet-100 text-violet-600' },
     ...(user?.role === 'ADMIN'
-      ? [{ href: '/admin', label: 'Admin', tip: 'Users, invites, audit trail and settings', icon: Shield, tone: 'from-amber-50 to-amber-100 text-amber-600' }]
+      ? [{ href: '/admin', label: 'Admin', tip: 'Users, invites, audit trail and settings', icon: Shield, tone: 'from-sky-50 to-sky-100 text-[#1f7fb8]' }]
       : []),
   ];
 
@@ -468,7 +469,7 @@ export default function DashboardPage() {
       <Sheet
         open={sheetOpen}
         onClose={() => setView(null)}
-        tone={invite ? (isPending(invite) ? 'amber' : 'brand') : drillKind === 'pending' ? 'amber' : 'brand'}
+        tone={invite ? (isPending(invite) ? 'rose' : 'brand') : drillKind === 'pending' ? 'rose' : 'brand'}
         icon={invite ? undefined : drillKind === 'pending' ? <Clock size={20} /> : <Users size={20} />}
         leading={invite ? inviteSheetProps(invite).leading : undefined}
         title={invite ? inviteSheetProps(invite).title : drillKind === 'pending' ? 'Pending approval' : 'Active & used invites'}

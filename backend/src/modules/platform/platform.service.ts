@@ -148,7 +148,7 @@ export class PlatformService {
     });
     const mailResult = await this.mail.sendWelcome(email, fullName, initialPassword, undefined, agency.org.id);
     await this.audit.log({ action: 'AGENCY_CREATED', entity: 'Organisation', entityId: agency.org.id, userId: actor.id, details: { name, code, adminId: agency.admin.id } });
-    return { agency: agency.org, admin: { id: agency.admin.id, email, fullName, phone, role: agency.admin.role, mustChangePassword: true }, emailSent: !!mailResult?.ok, ...(showTempInAdmin() ? { initialPassword } : {}) };
+    return { agency: agency.org, admin: { id: agency.admin.id, email, fullName, phone, role: agency.admin.role, mustChangePassword: true }, emailSent: !!mailResult?.ok, ...(showTempInAdmin() || !mailResult?.ok ? { initialPassword } : {}) };
   }
 
 
@@ -251,7 +251,7 @@ export class PlatformService {
     // Same welcome / credentials email as a single enrolment — bulk rows use this exact path.
     const mailResult = await this.mail.sendWelcome(email, fullName, initialPassword, undefined, agencyId);
     await this.audit.log({ action: 'AGENCY_USER_CREATED', entity: 'User', entityId: user.id, userId: actor.id, details: { role, agencyId, assignedGateIds: gateIds, bulk: !!opts?.bulk, welcomeEmailSent: !!mailResult?.ok } });
-    return { user: { id: user.id, email, fullName, role: user.role, organisationId: agencyId, mustChangePassword: true }, emailSent: !!mailResult?.ok, mailError: mailResult?.ok ? undefined : (mailResult as any)?.error || 'Email not sent', ...(showTempInAdmin() ? { initialPassword } : {}) };
+    return { user: { id: user.id, email, fullName, role: user.role, organisationId: agencyId, mustChangePassword: true }, emailSent: !!mailResult?.ok, mailError: mailResult?.ok ? undefined : (mailResult as any)?.error || 'Email not sent', ...(showTempInAdmin() || !mailResult?.ok ? { initialPassword } : {}) };
   }
 
   async bulkCreateAgencyPeople(actor: any, rows: any[]) {
@@ -267,12 +267,11 @@ export class PlatformService {
     }
     // Common shorthand → the canonical agency code (only used when that code exists).
     const SHORTHAND: Record<string, string> = {
-      navy: 'NN', 'nigeria navy': 'NN', 'nigerian navy': 'NN',
-      army: 'NA', 'nigeria army': 'NA', 'nigerian army': 'NA',
-      'air force': 'NAF', airforce: 'NAF', 'nigerian air force': 'NAF', 'nigeria air force': 'NAF', 'nigerian airforce': 'NAF',
       'defence headquarters': 'DHQ', 'defense headquarters': 'DHQ', defence: 'DHQ', hq: 'DHQ',
     };
     const resolve = (raw: string) => {
+      // v35: single agency — every row belongs to it (the agency column may be blank).
+      if (agencies.length === 1) return agencies[0];
       const k = norm(raw);
       if (!k) return undefined;
       const direct = lookup.get(k);
@@ -280,8 +279,7 @@ export class PlatformService {
       const code = SHORTHAND[k];
       const byCode = code ? lookup.get(norm(code)) : undefined;
       if (byCode) return byCode;
-      // Last resort for shorthand: a single agency whose name contains the word (e.g. "Navy").
-      const word = k === 'airforce' ? 'air force' : k;
+      const word = k;
       if (word.length < 3) return undefined;
       const hits = agencies.filter((a) => norm(a.name).includes(word));
       return hits.length === 1 ? hits[0] : undefined;
@@ -294,7 +292,7 @@ export class PlatformService {
       if (!agency) { results.push({ row: i + 2, email: row.email, agency: raw, error: `Agency "${raw || '(blank)'}" not found. Use a code (${agencies.map((a) => a.code).join(', ')}) or the exact agency name.` }); continue; }
       try {
         const created = await this.createAgencyUser(actor, agency.id, row, { bulk: true });
-        results.push({ row: i + 2, agency: agency.name, agencyCode: agency.code, email: created.user.email, success: true, emailSent: created.emailSent, mailError: created.mailError });
+        results.push({ row: i + 2, agency: agency.name, agencyCode: agency.code, email: created.user.email, success: true, emailSent: created.emailSent, mailError: created.mailError, ...((created as any).initialPassword ? { initialPassword: (created as any).initialPassword } : {}) });
       } catch (error: any) {
         results.push({ row: i + 2, agency: agency.name, agencyCode: agency.code, email: row.email, error: error?.message || 'Unable to create user' });
       }
@@ -405,6 +403,41 @@ export class PlatformService {
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: true } });
     const mailResult = await this.mail.sendPasswordReset(target.email, target.fullName, initialPassword, undefined, (target.role === Role.ADMIN || target.role === Role.STAFF || target.role === Role.GATE) ? target.organisationId : undefined);
     await this.audit.log({ action: 'PLATFORM_PASSWORD_RESET', entity: 'User', entityId: userId, userId: actor.id, details: { targetRole: target.role, email: target.email } });
-    return { userId, email: target.email, fullName: target.fullName, emailSent: !!mailResult?.ok, ...(showTempInAdmin() ? { initialPassword } : {}) };
+    return { userId, email: target.email, fullName: target.fullName, emailSent: !!mailResult?.ok, ...(showTempInAdmin() || !mailResult?.ok ? { initialPassword } : {}) };
+  }
+
+  /** v35: demo visits seeded by SEED_DEMO_DATA (Invite.isDemo). */
+  async demoDataSummary() {
+    const [invites, visitors] = await Promise.all([
+      this.prisma.invite.count({ where: { isDemo: true } }),
+      this.prisma.visitor.count({ where: { invite: { isDemo: true } } }),
+    ]);
+    return { invites, visitors };
+  }
+
+  /** v35: delete demo visits, their gate logs, tags and photos. Users and gates are kept. */
+  async clearDemoData(actor: any) {
+    if (actor?.role !== 'SUPER_ADMIN') throw new ForbiddenException('Only the Super Admin can clear demo data');
+    const invites = await this.prisma.invite.findMany({ where: { isDemo: true }, select: { id: true, visitors: { select: { id: true, photoPath: true, gatePhotoPath: true } } } });
+    const inviteIds = invites.map((i) => i.id);
+    const visitors = invites.flatMap((i) => i.visitors);
+    const visitorIds = visitors.map((v) => v.id);
+    const dir = process.env.PHOTO_STORAGE_PATH || '/data/photos';
+    let photos = 0;
+    for (const name of new Set(visitors.flatMap((v) => [v.photoPath, v.gatePhotoPath]).filter(Boolean) as string[])) {
+      const safe = path.basename(name);
+      if (!safe.startsWith('demo-')) continue;
+      try { fs.unlinkSync(path.join(dir, safe)); photos++; } catch { /* already gone */ }
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Gate visits (and their particulars), tags and transfers cascade from the visitor.
+      const v = await tx.visitor.deleteMany({ where: { id: { in: visitorIds } } });
+      const inv = await tx.invite.deleteMany({ where: { id: { in: inviteIds } } });
+      const logs = await tx.auditLog.deleteMany({ where: { isDemo: true } });
+      const notes = await tx.notification.deleteMany({ where: { meta: { path: ['demo'], equals: true } } });
+      return { visitors: v.count, invites: inv.count, auditLogs: logs.count, notifications: notes.count };
+    });
+    await this.audit.log({ action: 'DEMO_DATA_CLEARED', entity: 'Platform', userId: actor.id, details: { ...result, photos } });
+    return { ...result, photos };
   }
 }

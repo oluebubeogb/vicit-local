@@ -214,7 +214,7 @@ function NewDispatch({ open, onClose, onCreated }: { open: boolean; onClose: () 
   const photosRef = useRef(photos);
   photosRef.current = photos;
 
-  useEffect(() => { if (open) api.directoryAgencies().then(setAgencies).catch(() => {}); }, [open]);
+  useEffect(() => { if (open) api.directoryAgencies().then((list: any[]) => { setAgencies(list); if (list?.length === 1) setOrgIds((cur) => (cur.length ? cur : [list[0].id])); }).catch(() => {}); }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -281,7 +281,7 @@ function NewDispatch({ open, onClose, onCreated }: { open: boolean; onClose: () 
               <label className="block"><span className="label">Phone</span><input className="input" value={form.courierPhone} onChange={(e) => setForm({ ...form, courierPhone: e.target.value })} /></label>
               <label className="block"><span className="label">Company</span><input className="input" value={form.courierCompany} onChange={(e) => setForm({ ...form, courierCompany: e.target.value })} /></label>
             </div>
-            <div>
+            {agencies.length > 1 && <div>
               <p className="label">Destination agencies</p>
               <div className="flex flex-col gap-1 rounded-xl border border-slate-200 p-2">
                 {agencies.map((a) => (
@@ -291,14 +291,14 @@ function NewDispatch({ open, onClose, onCreated }: { open: boolean; onClose: () 
                   </label>
                 ))}
               </div>
-            </div>
+            </div>}
             <Collapse open={orgIds.length > 0}>
               <div className="space-y-2">
                 {orgIds.map((id) => (
                   <HostSuggest
                     key={id}
                     organisationId={id}
-                    label={`Host at ${agencies.find((a) => a.id === id)?.name || 'agency'}`}
+                    label={agencies.length > 1 ? `Host at ${agencies.find((a) => a.id === id)?.name || 'agency'}` : 'Host'}
                     placeholder="Search staff to notify or ring…"
                     value={pickedHosts[id] || null}
                     onChange={(h) => setPickedHosts((cur) => ({ ...cur, [id]: h }))}

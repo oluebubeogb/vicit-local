@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { api } from '@/lib/api';
 
-/** v33: concise banner when the device is offline or the local Vicit server can't be reached. */
+/** v35.2: fixed 100px badge, top-right below the stripe, until the server is reachable again. */
 export default function OfflineBanner() {
   const [down, setDown] = useState(false);
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function OfflineBanner() {
       window.removeEventListener('online', onOnline);
     };
   }, []);
-  // While down, retry quietly every 10 s so the banner clears by itself.
+  // While down, retry quietly every 10 s so the badge clears by itself.
   useEffect(() => {
     if (!down) return;
     const t = window.setInterval(() => { api.health().then(() => setDown(false)).catch(() => {}); }, 10000);
@@ -29,8 +29,14 @@ export default function OfflineBanner() {
   }, [down]);
   if (!down) return null;
   return (
-    <div role="status" className="fixed inset-x-0 top-0 z-[90] flex items-center justify-center gap-2 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow" data-testid="offline-banner">
-      <WifiOff size={14} /> Offline — can&apos;t reach the Vicit server. Actions will work again once it is back.
+    <div
+      role="status"
+      data-testid="offline-banner"
+      className="pointer-events-none fixed z-[80] flex h-[100px] w-[100px] flex-col items-center justify-center rounded-full bg-slate-900/85 text-white shadow-[0_10px_28px_-8px_rgb(15_23_42/0.55)] ring-1 ring-white/15 backdrop-blur-md"
+      style={{ top: 'calc(var(--dhq-stripe-total) + env(safe-area-inset-top, 0px) + 5.25rem)', right: 16 }}
+    >
+      <WifiOff size={32} strokeWidth={2.25} aria-hidden="true" />
+      <span className="mt-1 text-[11px] font-semibold tracking-wide">Offline</span>
     </div>
   );
 }

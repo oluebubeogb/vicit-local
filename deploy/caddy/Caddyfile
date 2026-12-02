@@ -1,0 +1,48 @@
+# Vicit intranet reverse proxy (v34). Offline: certificates come from Caddy's own local CA.
+# Hostnames come from env: INTRANET_HOST (frontend) and INTRANET_API_HOST (API).
+{
+	# Use the local CA for every site; never contact ACME / the internet.
+	local_certs
+	# Don't try to install the root CA into the container's trust store.
+	skip_install_trust
+	# Plain HTTP is handled below (CA download + redirect).
+	auto_https disable_redirects
+}
+
+# Any plain-HTTP request (by name or by IP): offer the root CA, redirect everything else to HTTPS.
+:80 {
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=vicit-root-ca.crt"
+		header Cache-Control no-store
+		file_server
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}
+
+https://{$INTRANET_HOST:dhq.vicit} {
+	tls internal
+	encode gzip
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=vicit-root-ca.crt"
+		file_server
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+https://{$INTRANET_API_HOST:api.dhq.vicit} {
+	tls internal
+	# Live updates (SSE) and websockets pass straight through; -1 = flush immediately.
+	reverse_proxy backend:4000 {
+		flush_interval -1
+	}
+}

@@ -112,7 +112,7 @@ export default function PushRegister() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -12, scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[60] mx-auto w-[calc(100%-1.5rem)] max-w-md"
+          className="fixed inset-x-0 top-[calc(var(--dhq-stripe-total)+env(safe-area-inset-top)+0.75rem)] z-[60] mx-auto w-[calc(100%-1.5rem)] max-w-md"
           role="status"
           aria-live="polite"
         >

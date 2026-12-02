@@ -366,6 +366,9 @@ export const api = {
   updateBranding: (data: any) =>
     request('/branding', { method: 'PATCH', body: JSON.stringify(data) }),
   health: () => request('/health'),
+  // v35: demo data (Super Admin)
+  demoDataSummary: () => request('/platform/demo-data'),
+  clearDemoData: () => request('/platform/demo-data/clear', { method: 'POST' }),
   cleanupPhotos: () => request('/health/cleanup-photos', { method: 'POST' }),
 
   changePassword: (currentPassword: string, newPassword: string) =>

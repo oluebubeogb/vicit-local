@@ -129,14 +129,14 @@ export class MailService {
     let logo = org?.logoUrl || platform?.logoUrl || '';
     if (logo && !/^https?:\/\//i.test(logo)) logo = api ? `${api}${logo}` : (process.env.EMAIL_LOGO_URL || '');
     if (!logo) logo = process.env.EMAIL_LOGO_URL || (frontend ? `${frontend}/icon-192.png` : '');
-    const color = org?.primaryColor && String(org.primaryColor).toLowerCase() !== '#2563eb' ? org.primaryColor : platform?.primaryColor || org?.primaryColor || process.env.EMAIL_BRAND_COLOR || '#2563eb';
-    const inheritsPrimary = !(org?.primaryColor && String(org.primaryColor).toLowerCase() !== '#2563eb');
+    const color = org?.primaryColor && String(org.primaryColor).toLowerCase() !== '#1f3a8a' ? org.primaryColor : platform?.primaryColor || org?.primaryColor || process.env.EMAIL_BRAND_COLOR || '#1f3a8a';
+    const inheritsPrimary = !(org?.primaryColor && String(org.primaryColor).toLowerCase() !== '#1f3a8a');
     const explicitOn = org?.primaryTextColor || (inheritsPrimary ? platform?.primaryTextColor : null);
     return {
-      name: org?.name || platform?.name || process.env.ORGANIZATION || process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog',
-      appName: process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog',
+      name: org?.name || platform?.name || process.env.ORGANIZATION || process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit',
+      appName: process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit',
       color,
-      color2: org?.secondaryColor && String(org.secondaryColor).toLowerCase() !== '#1e40af' ? org.secondaryColor : platform?.secondaryColor || org?.secondaryColor || process.env.EMAIL_BRAND_COLOR_2 || '#1e40af',
+      color2: org?.secondaryColor && String(org.secondaryColor).toLowerCase() !== '#2b9fe0' ? org.secondaryColor : platform?.secondaryColor || org?.secondaryColor || process.env.EMAIL_BRAND_COLOR_2 || '#2b9fe0',
       onColor: resolveOnColor(color, explicitOn),
       url: frontend,
       iconBg: org?.emailIconBg && String(org.emailIconBg).toLowerCase() !== '#ffffff' ? org.emailIconBg : platform?.emailIconBg || org?.emailIconBg || process.env.EMAIL_ICON_BG || '#ffffff',

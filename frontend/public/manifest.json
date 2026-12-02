@@ -1,13 +1,13 @@
 {
-  "name": "Vicit Llog",
-  "short_name": "Vicit",
+  "name": "DHQ Vicit",
+  "short_name": "DHQ Vicit",
   "description": "Visitor Access & Exit Control",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#1e40af",
-  "theme_color": "#2563eb",
+  "background_color": "#fff8f5",
+  "theme_color": "#1f3a8a",
   "icons": [
     {
       "src": "/icon-192.png",

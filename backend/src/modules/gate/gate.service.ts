@@ -1,3 +1,5 @@
+import { loadFeatures } from '../../common/features';
+import { pairExitBlock, canReleaseAt } from '../../common/utils/gate-pairs';
 import {
   Injectable,
   NotFoundException,
@@ -19,6 +21,7 @@ import { GatePassService } from './gate-pass.service';
 import { allowedEntryModes, cleanPlate, cleanVehicleDetails, vehicleMode } from '../../common/utils/entry-modes';
 import { v4 as uuidv4 } from 'uuid';
 import { HostNotifierService } from '../notifications/host-notifier.service';
+import { inviteHostName, presentInviteHost, resolveHostRecipient } from '../../common/utils/invite-host';
 import { NotificationHub } from '../notifications/notification.hub';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -35,6 +38,10 @@ export class GateService {
     private hostEvents: HostNotifierService,
     private liveHub: NotificationHub,
   ) {}
+
+  private async hostRecipient(invite: any) {
+    return resolveHostRecipient(this.prisma, invite);
+  }
 
   async lookup(passphraseOrQr: string, actor?: any, atGateId?: string) {
     const parsed = parseGateCode(passphraseOrQr);
@@ -329,7 +336,8 @@ export class GateService {
     for (const [k, t] of Array.from(this.announced.entries())) if (now - t > 12 * 3600000) this.announced.delete(k);
     if (this.announced.has(key)) return false;
     this.announced.set(key, now);
-    const dup = await this.prisma.notification.findFirst({ where: { userId: visitor.invite.hostId, AND: [{ meta: { path: ['type'], equals: 'VISITOR_AT_GATE' } }, { meta: { path: ['visitorId'], equals: visitorId } }, { meta: { path: ['gateId'], equals: gate.id } }, { meta: { path: ['direction'], equals: direction } }] }, select: { id: true } });
+    const atGateHost = await this.hostRecipient(visitor.invite);
+    const dup = await this.prisma.notification.findFirst({ where: { userId: atGateHost?.userId || visitor.invite.hostId, AND: [{ meta: { path: ['type'], equals: 'VISITOR_AT_GATE' } }, { meta: { path: ['visitorId'], equals: visitorId } }, { meta: { path: ['gateId'], equals: gate.id } }, { meta: { path: ['direction'], equals: direction } }] }, select: { id: true } });
     if (dup) return false;
     await this.hostEvents.visitorEvent(visitorId, {
       type: 'VISITOR_AT_GATE',
@@ -388,7 +396,7 @@ export class GateService {
           organisation: inv.organisation,
           organisationId: inv.organisationId,
           locationId: inv.locationId,
-          host: inv.host,
+          host: presentInviteHost(inv) || inv.host,
           visitors: [],
         });
       }
@@ -562,7 +570,8 @@ export class GateService {
   async respondHostAvailability(visitorId: string, body: any, actor: any) {
     const visitor = await this.prisma.visitor.findUnique({ where: { id: visitorId }, include: { invite: true } });
     if (!visitor) throw new NotFoundException('Visitor not found');
-    if (visitor.invite.hostId !== actor.id) throw new NotFoundException('Visitor not found');
+    const availabilityHost = await this.hostRecipient(visitor.invite);
+    if (actor.id !== visitor.invite.hostId && actor.id !== availabilityHost?.userId) throw new NotFoundException('Visitor not found');
     if (visitor.status !== VisitStatus.ARRIVED) throw new BadRequestException('Host availability can only be confirmed after the final checkpoint');
     const available = body.available === true;
     const waitMinutes = Math.max(1, Math.min(60, Number(body.waitMinutes) || 1));
@@ -584,9 +593,11 @@ export class GateService {
     if (!platformAdmin && (!assignments.length || (actor.role === 'GATE' && visitor.invite.organisationId !== actor.orgId))) throw new NotFoundException('Visitor not found');
     if (visitor.lastHostPromptAt && Date.now() - visitor.lastHostPromptAt.getTime() < 60000) throw new BadRequestException('Please wait at least one minute before asking the host again');
     await this.prisma.visitor.update({ where: { id: visitorId }, data: { lastHostPromptAt: new Date(), hostAvailabilityStatus: 'PENDING' } });
-    const host = visitor.invite.host;
-    await this.notifications.create({ userId: host.id, title: 'Host availability requested', body: `${visitor.fullName} is waiting at the final checkpoint. Please confirm availability or choose a wait time.`, meta: { visitorId, inviteId: visitor.inviteId, type: 'HOST_ARRIVAL_CONFIRMATION', requiresHostResponse: true }, channels: ['in_app'] });
-    if (host.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: visitor.fullName, purpose: visitor.invite.purpose, event: 'arrival', at: new Date().toISOString(), organisationId: visitor.invite.organisationId }).catch(() => {});
+    const host = await this.hostRecipient(visitor.invite);
+    if (host) {
+      await this.notifications.create({ userId: host.userId, title: 'Host availability requested', body: `${visitor.fullName} is waiting at the final checkpoint. Please confirm availability or choose a wait time.`, meta: { visitorId, inviteId: visitor.inviteId, type: 'HOST_ARRIVAL_CONFIRMATION', requiresHostResponse: true }, channels: ['in_app'] });
+      if (host.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: visitor.fullName, purpose: visitor.invite.purpose, event: 'arrival', at: new Date().toISOString(), organisationId: visitor.invite.organisationId }).catch(() => {});
+    }
     return { ok: true, requestedAt: new Date() };
   }
 
@@ -598,7 +609,11 @@ export class GateService {
     const gate = item.gateVisit.gate;
     const global = ['SUPER_ADMIN'].includes(actor.role);
     if (!global && gate.location.organisationId !== actor.orgId) throw new NotFoundException('Particular record not found');
-    if (actor.role === 'GATE' && !(await this.assignedAtPoints(gate, actor.id))) throw new ForbiddenException(`This item can only be returned or seized at ${gate.name}`);
+    if (actor.role === 'GATE') {
+      // v35: only the gate holding the item can release it (not the other gate of the pair).
+      const mine = (await this.prisma.gateOfficerAssignment.findMany({ where: { userId: actor.id }, select: { gateId: true } })).map((a) => a.gateId);
+      if (!canReleaseAt(gate.id, mine)) throw new ForbiddenException(`Belongings held at ${gate.name}. Only ${gate.name} can release them.`);
+    }
     return this.resolveParticular(particularId, actor, { resolution: 'RETURNED' });
   }
 
@@ -614,7 +629,11 @@ export class GateService {
     const gate = item.gateVisit.gate;
     const global = ['SUPER_ADMIN'].includes(actor.role);
     if (!global && gate.location.organisationId !== actor.orgId) throw new NotFoundException('Particular record not found');
-    if (actor.role === 'GATE' && !(await this.assignedAtPoints(gate, actor.id))) throw new ForbiddenException(`This item can only be returned or seized at ${gate.name}`);
+    if (actor.role === 'GATE') {
+      // v35: only the gate holding the item can release it (not the other gate of the pair).
+      const mine = (await this.prisma.gateOfficerAssignment.findMany({ where: { userId: actor.id }, select: { gateId: true } })).map((a) => a.gateId);
+      if (!canReleaseAt(gate.id, mine)) throw new ForbiddenException(`Belongings held at ${gate.name}. Only ${gate.name} can release them.`);
+    }
     const now = new Date();
     const updated = await this.prisma.gateParticular.update({
       where: { id: particularId },
@@ -699,11 +718,8 @@ export class GateService {
       details: { mode: dto.entryMode, notes: dto.notes },
     });
 
-    // Notify host (in-app + optional SMS/WhatsApp)
-    const host = await this.prisma.user.findUnique({
-      where: { id: visitor.invite.hostId },
-      select: { id: true, phone: true },
-    });
+    // Notify host (in-app + optional SMS/WhatsApp). Form host if they have an account, else the creator.
+    const host = await this.hostRecipient(visitor.invite);
     const channels: Array<'in_app' | 'sms' | 'whatsapp'> = ['in_app'];
     if (process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'log' && host?.phone) {
       channels.push('sms');
@@ -711,29 +727,26 @@ export class GateService {
     if (process.env.WHATSAPP_PROVIDER && process.env.WHATSAPP_PROVIDER !== 'log' && host?.phone) {
       channels.push('whatsapp');
     }
-    await this.notifications.create({
-      userId: visitor.invite.hostId,
-      title: 'Visitor Arrived',
-      body: `${visitor.fullName} has entered the premises.`,
-      meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'ARRIVAL' },
-      channels,
-      phone: host?.phone || undefined,
-    });
-
-    const hostEmail = await this.prisma.user.findUnique({
-      where: { id: visitor.invite.hostId },
-      select: { email: true, fullName: true },
-    });
-    if (hostEmail?.email) {
-      await this.mail.sendHostVisitorUpdate({
-        to: hostEmail.email,
-        hostName: hostEmail.fullName,
-        guestName: visitor.fullName,
-        purpose: visitor.invite.purpose,
-        event: 'arrival',
-        at: updated.enteredAt?.toISOString(),
-        organisationId: visitor.invite.organisationId,
+    if (host) {
+      await this.notifications.create({
+        userId: host.userId,
+        title: 'Visitor Arrived',
+        body: `${visitor.fullName} has entered the premises.`,
+        meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'ARRIVAL' },
+        channels,
+        phone: host.phone || undefined,
       });
+      if (host.email) {
+        await this.mail.sendHostVisitorUpdate({
+          to: host.email,
+          hostName: host.fullName,
+          guestName: visitor.fullName,
+          purpose: visitor.invite.purpose,
+          event: 'arrival',
+          at: updated.enteredAt?.toISOString(),
+          organisationId: visitor.invite.organisationId,
+        });
+      }
     }
 
     return updated;
@@ -774,10 +787,7 @@ export class GateService {
       details: { notes },
     });
 
-    const hostExit = await this.prisma.user.findUnique({
-      where: { id: visitor.invite.hostId },
-      select: { id: true, phone: true },
-    });
+    const hostExit = await this.hostRecipient(visitor.invite);
     const channelsExit: Array<'in_app' | 'sms' | 'whatsapp'> = ['in_app'];
     if (process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'log' && hostExit?.phone) {
       channelsExit.push('sms');
@@ -785,24 +795,19 @@ export class GateService {
     if (process.env.WHATSAPP_PROVIDER && process.env.WHATSAPP_PROVIDER !== 'log' && hostExit?.phone) {
       channelsExit.push('whatsapp');
     }
-    await this.notifications.create({
-      userId: visitor.invite.hostId,
-      title: 'Visitor Exited',
-      body: `${visitor.fullName} has left the premises.`,
-      meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'EXIT' },
-      channels: channelsExit,
-      phone: hostExit?.phone || undefined,
-    });
-
     if (hostExit) {
-      const hostFull = await this.prisma.user.findUnique({
-        where: { id: visitor.invite.hostId },
-        select: { email: true, fullName: true },
+      await this.notifications.create({
+        userId: hostExit.userId,
+        title: 'Visitor Exited',
+        body: `${visitor.fullName} has left the premises.`,
+        meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'EXIT' },
+        channels: channelsExit,
+        phone: hostExit.phone || undefined,
       });
-      if (hostFull?.email) {
+      if (hostExit.email) {
         await this.mail.sendHostVisitorUpdate({
-          to: hostFull.email,
-          hostName: hostFull.fullName,
+          to: hostExit.email,
+          hostName: hostExit.fullName,
           guestName: visitor.fullName,
           purpose: visitor.invite.purpose,
           event: 'exit',
@@ -855,29 +860,27 @@ export class GateService {
       details: { reason: reason.trim() },
     });
 
-    await this.notifications.create({
-      userId: visitor.invite.hostId,
-      title: 'Visitor entry declined',
-      body: `${visitor.fullName} was declined at the gate: ${reason.trim()}`,
-      meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'ENTRY_DENIED' },
-      channels: ['in_app'],
-    });
-
-    const host = await this.prisma.user.findUnique({
-      where: { id: visitor.invite.hostId },
-      select: { email: true, fullName: true },
-    });
-    if (host?.email) {
-      await this.mail.sendHostVisitorUpdate({
-        to: host.email,
-        hostName: host.fullName,
-        guestName: visitor.fullName,
-        purpose: visitor.invite.purpose,
-        event: 'denied',
-        reason: reason.trim(),
-        at: updated.deniedAt?.toISOString(),
-        organisationId: visitor.invite.organisationId,
-      }).catch(() => {});
+    const deniedHost = await this.hostRecipient(visitor.invite);
+    if (deniedHost) {
+      await this.notifications.create({
+        userId: deniedHost.userId,
+        title: 'Visitor entry declined',
+        body: `${visitor.fullName} was declined at the gate: ${reason.trim()}`,
+        meta: { visitorId: visitor.id, inviteId: visitor.inviteId, type: 'ENTRY_DENIED' },
+        channels: ['in_app'],
+      });
+      if (deniedHost.email) {
+        await this.mail.sendHostVisitorUpdate({
+          to: deniedHost.email,
+          hostName: deniedHost.fullName,
+          guestName: visitor.fullName,
+          purpose: visitor.invite.purpose,
+          event: 'denied',
+          reason: reason.trim(),
+          at: updated.deniedAt?.toISOString(),
+          organisationId: visitor.invite.organisationId,
+        }).catch(() => {});
+      }
     }
 
     return updated;
@@ -899,6 +902,7 @@ export class GateService {
         { invite: { passphrase: contains } },
         { invite: { token: contains } },
         { invite: { host: { fullName: contains } } },
+        { invite: { hostName: contains } },
         { invite: { organisation: { name: contains } } },
         { invite: { organisation: { code: contains } } },
       );
@@ -956,7 +960,7 @@ export class GateService {
       inviteId: v.invite.id,
       purpose: v.invite.purpose,
       passphrase: v.invite.passphrase,
-      hostName: v.invite.host?.fullName,
+      hostName: inviteHostName(v.invite),
       agencyName: v.invite.organisation?.name || null,
       agencyCode: v.invite.organisation?.code || null,
       expectedAt: v.invite.expectedAt,
@@ -990,6 +994,7 @@ export class GateService {
    */
   async scanStaffAttendance(staffToken: string, actor?: any) {
     if (!actor) throw new ForbiddenException('Sign in required to record staff attendance');
+    if (!(await loadFeatures(this.prisma)).attendance) throw new ForbiddenException('Attendance is switched off');
     if (!['GATE', 'SUPER_ADMIN', 'ADMIN'].includes(actor.role)) {
       throw new ForbiddenException('Only gate officers (and Super Admin) can record staff attendance');
     }
@@ -1095,7 +1100,9 @@ export class GateService {
     if (open) {
       const at = open.gateVisit.gate?.name || 'a checkpoint';
       if (opts?.gateId) {
-        throw new BadRequestException(`Cannot pass this exit yet: "${open.description}" is still withheld at ${at}. Return, seize, or otherwise resolve it at that gate.`);
+        // v35: paired gates — belongings held at the entry gate block exit at the other gate of the pair.
+        const msg = pairExitBlock([{ description: open.description, gateId: open.gateVisit.gateId, gateName: at }], opts.gateId);
+        if (msg) throw new BadRequestException(msg);
       }
       throw new BadRequestException(`Cannot complete the final exit yet: "${open.description}" is still withheld at ${at}. Return, seize, or otherwise resolve it at that gate first.`);
     }
@@ -1162,23 +1169,23 @@ export class GateService {
       if (!fresh) return;
       const name = fresh.fullName;
       const viaLinked = o.mirrored ? ' (linked visit)' : '';
+      const host = await this.hostRecipient(fresh.invite);
       if (o.decision === 'DENIED') {
         const what = o.direction === 'EXIT' ? 'exit was held' : 'was declined';
-        await this.notifications.create({ userId: fresh.invite.hostId, title: o.direction === 'EXIT' ? 'Visitor exit held' : 'Visitor entry declined', body: `${name} ${what} at ${gate.name}${viaLinked}: ${o.notes}`, meta: { visitorId, inviteId: fresh.inviteId, gateId: gate.id, type: 'ENTRY_DENIED', url: '/notifications' }, channels: ['in_app'] });
-        const host = await this.prisma.user.findUnique({ where: { id: fresh.invite.hostId }, select: { email: true, fullName: true } });
-        if (host?.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: name, purpose: fresh.invite.purpose, event: 'denied', reason: `${gate.name}: ${o.notes}`, at: new Date().toISOString(), organisationId: fresh.invite.organisationId }).catch(() => {});
+        if (host) {
+          await this.notifications.create({ userId: host.userId, title: o.direction === 'EXIT' ? 'Visitor exit held' : 'Visitor entry declined', body: `${name} ${what} at ${gate.name}${viaLinked}: ${o.notes}`, meta: { visitorId, inviteId: fresh.inviteId, gateId: gate.id, type: 'ENTRY_DENIED', url: '/notifications' }, channels: ['in_app'] });
+          if (host.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: name, purpose: fresh.invite.purpose, event: 'denied', reason: `${gate.name}: ${o.notes}`, at: new Date().toISOString(), organisationId: fresh.invite.organisationId }).catch(() => {});
+        }
       } else if (o.direction === 'ENTRY' && fresh.status === VisitStatus.ARRIVED && o.prevStatus !== VisitStatus.ARRIVED) {
-        const host = await this.prisma.user.findUnique({ where: { id: fresh.invite.hostId }, select: { id: true, phone: true, email: true, fullName: true } });
         if (host) {
           const channels: Array<'in_app' | 'sms' | 'whatsapp'> = ['in_app'];
           if (process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'log' && host.phone) channels.push('sms');
           if (process.env.WHATSAPP_PROVIDER && process.env.WHATSAPP_PROVIDER !== 'log' && host.phone) channels.push('whatsapp');
-          await this.notifications.create({ userId: host.id, title: 'Visitor Arrived', body: `${name} has passed ${gate.name}, completed all checkpoints and entered the premises.`, meta: { visitorId, inviteId: fresh.inviteId, gateId: gate.id, type: 'HOST_ARRIVAL_CONFIRMATION', requiresHostResponse: true, url: '/notifications' }, channels, phone: host.phone || undefined });
+          await this.notifications.create({ userId: host.userId, title: 'Visitor Arrived', body: `${name} has passed ${gate.name}, completed all checkpoints and entered the premises.`, meta: { visitorId, inviteId: fresh.inviteId, gateId: gate.id, type: 'HOST_ARRIVAL_CONFIRMATION', requiresHostResponse: true, url: '/notifications' }, channels, phone: host.phone || undefined });
           if (host.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: name, purpose: fresh.invite.purpose, event: 'arrival', at: fresh.enteredAt?.toISOString(), organisationId: fresh.invite.organisationId }).catch(() => {});
         }
       } else if (o.direction === 'EXIT' && fresh.status === VisitStatus.EXITED && o.prevStatus !== VisitStatus.EXITED) {
         await this.hostEvents.visitorEvent(visitorId, { type: 'VISITOR_EXITED', title: 'Visitor left', body: `${name} passed ${gate.name} and has left the premises${viaLinked}.`, meta: { gateId: gate.id }, email: 'none' });
-        const host = await this.prisma.user.findUnique({ where: { id: fresh.invite.hostId }, select: { email: true, fullName: true } });
         if (host?.email) await this.mail.sendHostVisitorUpdate({ to: host.email, hostName: host.fullName, guestName: name, purpose: fresh.invite.purpose, event: 'exit', at: (fresh.exitedAt || new Date()).toISOString(), organisationId: fresh.invite.organisationId }).catch(() => {});
       } else {
         const next = await this.prisma.gate.findFirst({

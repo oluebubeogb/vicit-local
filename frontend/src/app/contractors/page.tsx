@@ -87,7 +87,7 @@ function ContractorForm({ open, onClose, minDays, onCreated }: { open: boolean; 
   const [form, setForm] = useState({ fullName: '', company: '', phone: '', email: '', organisationId: '', organisationIds: [] as string[], cycle: 'monthly', validFrom: isoDate(new Date()), validThrough: isoDate(new Date(Date.now() + minDays * 86400000)) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (open) api.directoryAgencies().then(setAgencies).catch(() => {}); }, [open]);
+  useEffect(() => { if (open) api.directoryAgencies().then((list: any[]) => { setAgencies(list); if (list?.length === 1) setForm((f: any) => (f.organisationIds?.length ? f : { ...f, organisationIds: [list[0].id] })); }).catch(() => {}); }, [open]);
   useEffect(() => { setForm((f) => ({ ...f, validThrough: isoDate(new Date(new Date(f.validFrom).getTime() + minDays * 86400000)) })); }, [minDays]);
 
   async function submit(e: React.FormEvent) {
@@ -110,7 +110,7 @@ function ContractorForm({ open, onClose, minDays, onCreated }: { open: boolean; 
           <label className="block"><span className="label">Phone</span><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
           <label className="block"><span className="label">Email</span><input type="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
         </div>
-        {isPlatform ? (
+        {isPlatform && agencies.length > 1 ? (
           <div>
             <p className="label">Agencies</p>
             <div className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
@@ -127,7 +127,7 @@ function ContractorForm({ open, onClose, minDays, onCreated }: { open: boolean; 
             </div>
           </div>
         ) : (
-          <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Agency is locked to your organisation.</p>
+          null
         )}
         <label className="block">
           <span className="label">Contract cycle</span>

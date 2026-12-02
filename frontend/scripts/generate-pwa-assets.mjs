@@ -11,7 +11,7 @@ import { PNG } from 'pngjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const pub = path.join(root, 'public');
-const primary = process.argv[2] || '#2563eb';
+const primary = process.argv[2] || '#1f3a8a';
 const secondary = process.argv[3] || '#1e3a8a';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

@@ -49,6 +49,9 @@ import StatusPill from '@/components/ui/StatusPill';
 import Tooltip, { InfoTip } from '@/components/ui/Tooltip';
 import { Empty, Field, Fields, SkeletonList } from '@/components/ui/Bits';
 import PersonLink from '@/components/PersonLink';
+import HostLabel from '@/components/HostLabel';
+import { inviteHostName } from '@/lib/inviteHost';
+import { checkOfficer } from '@/lib/gateOfficers';
 import { VisitorCard } from '@/components/InviteBits';
 import { useBrand } from '@/components/BrandProvider';
 import { scale } from '@/lib/brand';
@@ -85,8 +88,8 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function usePalette() {
   const { brand } = useBrand();
   return useMemo(() => {
-    const b = scale(brand.primaryColor || '#2563eb');
-    const a = scale(brand.secondaryColor || '#1e40af');
+    const b = scale(brand.primaryColor || '#1f3a8a');
+    const a = scale(brand.secondaryColor || '#2b9fe0');
     const c = (x: number[]) => '#' + x.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
     return {
       brand: c(b[500]),
@@ -401,7 +404,7 @@ export default function AnalyticsDashboard({
             <CalendarRange size={14} /> Custom
           </button>
         </div>
-        {platform && (
+        {platform && agencies.length > 1 && (
           <select
             aria-label="Agency"
             className="input !w-auto !py-2 text-sm"
@@ -437,7 +440,7 @@ export default function AnalyticsDashboard({
           <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi icon={<Users size={18} />} label="Visitors" value={k.totalVisits} cur={k.totalVisits} prev={p.totalVisits} tone="from-brand-50 to-brand-100 text-brand-600" tip="Visitors who registered in this period" onClick={() => openDrill({ title: 'All visitors', params: { metric: 'total' } })} />
             <Kpi icon={<LogIn size={18} />} label="Entries" value={k.arrived} cur={k.arrived} prev={p.arrived} tone="from-emerald-50 to-emerald-100 text-emerald-600" tip="Check-ins recorded at the gate" onClick={() => openDrill({ title: 'Entries', params: { metric: 'arrived' } })} />
-            <Kpi icon={<LogOut size={18} />} label="Exits" value={k.exited} cur={k.exited} prev={p.exited} tone="from-amber-50 to-amber-100 text-amber-600" tip="Check-outs recorded at the gate" onClick={() => openDrill({ title: 'Exits', params: { metric: 'exited' } })} />
+            <Kpi icon={<LogOut size={18} />} label="Exits" value={k.exited} cur={k.exited} prev={p.exited} tone="from-sky-50 to-sky-100 text-[#1f7fb8]" tip="Check-outs recorded at the gate" onClick={() => openDrill({ title: 'Exits', params: { metric: 'exited' } })} />
             <Kpi icon={<DoorOpen size={18} />} label="On site now" value={k.activeNow} tone="from-violet-50 to-violet-100 text-violet-600" tip="Visitors checked in and not yet signed out" onClick={() => openDrill({ title: 'On site now', params: { metric: 'activeNow' } })} />
             <Kpi icon={<Ban size={18} />} label="Declined" value={k.denied} cur={k.denied} prev={p.denied} invert tone="from-rose-50 to-rose-100 text-rose-600" tip="Entries refused by gate officers" onClick={() => openDrill({ title: 'Declined entries', params: { metric: 'denied' } })} />
             <Kpi icon={<Timer size={18} />} label="Average stay" value={fmtDuration(k.avgDurationMinutes)} cur={k.avgDurationMinutes} prev={p.avgDurationMinutes} tone="from-sky-50 to-sky-100 text-sky-600" tip="Average time between check-in and check-out — tap for the visits it is based on" onClick={() => openDrill({ title: 'Completed visits', params: { metric: 'exited' } })} />
@@ -446,7 +449,7 @@ export default function AnalyticsDashboard({
           </div>
 
 
-          {!orgId && (data.byAgency || []).length > 0 && (
+          {!orgId && (data.byAgency || []).length > 1 && (
             <ChartCard title="By agency" icon={<Building2 size={16} />} info="Visitor registrations in this period, grouped by agency. Choose an agency above to drill into one.">
               <BarList
                 rows={(data.byAgency || []).map((x: any) => ({ label: x.organisation || x.name || 'Agency', count: x.count, id: x.id }))}
@@ -894,7 +897,7 @@ export default function AnalyticsDashboard({
 
           <div className="grid grid-cols-2 gap-3">
             <Kpi icon={<Percent size={18} />} label="Invites created" value={k.invitesCreated} cur={k.invitesCreated} prev={p.invitesCreated} tone="from-brand-50 to-brand-100 text-brand-600" tip="Invites created by hosts in this period" onClick={() => openDrill({ title: 'Invites created', params: { metric: 'invites' } })} />
-            <Kpi icon={<ShieldAlert size={18} />} label="Approvals" value={k.approvals} tone="from-amber-50 to-amber-100 text-amber-600" tip="Walk-ins and invites approved by an administrator" onClick={() => openDrill({ title: 'Approvals', params: { metric: 'approvals' } })} />
+            <Kpi icon={<ShieldAlert size={18} />} label="Approvals" value={k.approvals} tone="from-rose-50 to-rose-100 text-[#c81e25]" tip="Walk-ins and invites approved by an administrator" onClick={() => openDrill({ title: 'Approvals', params: { metric: 'approvals' } })} />
           </div>
         </div>
       )}
@@ -921,13 +924,13 @@ export default function AnalyticsDashboard({
             <Fields>
               <Field label="Description">{detail.invite?.purpose}</Field>
               <Field label="Purpose">{detail.invite?.category && <StatusPill status={detail.invite.category} />}</Field>
-              <Field label="Host">{detail.invite?.host && <PersonLink id={detail.invite.host.id} name={detail.invite.host.fullName} />}</Field>
+              <Field label="Host"><HostLabel invite={detail.invite} /></Field>
               <Field label="Arriving by">{detail.invite?.expectedMode && MODE_LABEL[detail.invite.expectedMode]}</Field>
               <Field label="Arrived by">{detail.enteredAt ? MODE_LABEL[detail.entryMode || 'PEDESTRIAN'] : null}</Field>
               <Field label="Location">{detail.locationName}</Field>
               <Field label="Gate">{detail.gateName}</Field>
-              <Field label="Checked in">{detail.enteredAt && `${fmtDate(detail.enteredAt)}${detail.entryByName ? ` · ${detail.entryByName}` : ''}`}</Field>
-              <Field label="Checked out">{detail.exitedAt && `${fmtDate(detail.exitedAt)}${detail.exitByName ? ` · ${detail.exitByName}` : ''}`}</Field>
+              <Field label="Checked in">{detail.enteredAt && `${fmtDate(detail.enteredAt)}${checkOfficer(detail, 'in') ? ` by ${checkOfficer(detail, 'in')}` : ''}`}</Field>
+              <Field label="Checked out">{detail.exitedAt && `${fmtDate(detail.exitedAt)}${checkOfficer(detail, 'out') ? ` by ${checkOfficer(detail, 'out')}` : ''}`}</Field>
               <Field label="Email">{detail.email}</Field>
               <Field label="Phone">{detail.phone}</Field>
               {(detail.particulars || []).some((p: any) => p.kind === 'WITHHELD') && (
@@ -1021,7 +1024,7 @@ export default function AnalyticsDashboard({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-slate-800">{inv.purpose || catLabel(inv.category)}</span>
                       <span className="block truncate text-xs text-slate-500">
-                        {[catLabel(inv.category), inv.host?.fullName, `${inv.visitors?.length || 0}/${inv.guestCount || 1} guests`, relTime(inv.createdAt)].filter(Boolean).join(' · ')}
+                        {[catLabel(inv.category), inviteHostName(inv), `${inv.visitors?.length || 0}/${inv.guestCount || 1} guests`, relTime(inv.createdAt)].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <StatusPill status={inv.status} />
@@ -1037,7 +1040,7 @@ export default function AnalyticsDashboard({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-slate-800">{v.fullName}</span>
                         <span className="block truncate text-xs text-slate-500">
-                          {[v.invite?.category && catLabel(v.invite.category), v.invite?.purpose, v.invite?.host?.fullName, relTime(v.enteredAt || v.createdAt)].filter(Boolean).join(' · ')}
+                          {[v.invite?.category && catLabel(v.invite.category), v.invite?.purpose, inviteHostName(v.invite), relTime(v.enteredAt || v.createdAt)].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <StatusPill status={v.status} />

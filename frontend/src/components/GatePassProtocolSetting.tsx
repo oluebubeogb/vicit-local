@@ -31,7 +31,7 @@ export default function GatePassProtocolSetting({ editable, bare = false }: { ed
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           {!bare && <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><IdCard size={16} className="text-brand-600" /> Gate pass</h2>}
-          <p className="mt-0.5 text-xs text-slate-500">Applies to all agencies.</p>
+          <p className="mt-0.5 text-xs text-slate-500">Applies to every gate.</p>
         </div>
         {current && <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">Live: {PROTOCOL_OPTIONS.find((o) => o.v === current)?.short}</span>}
       </div>

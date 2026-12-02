@@ -112,7 +112,7 @@ function LocationsInner() {
         }
       />
 
-      {superAdmin && (
+      {superAdmin && agencies.length > 1 && (
         <label className="surface mb-4 flex flex-wrap items-center gap-3 p-4" data-testid="locations-agency-picker">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">Agency</span>

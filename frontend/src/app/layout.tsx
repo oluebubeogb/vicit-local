@@ -10,7 +10,7 @@ import DocumentTitle from '@/components/DocumentTitle';
 import DispatchNotice from '@/components/DispatchNotice';
 import { APP_VERSION, BRAND_BOOT_SCRIPT } from '@/lib/brand';
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog';
+const APP = process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit';
 
 export const metadata: Metadata = {
   title: { default: APP, template: `%s · ${APP}` },
@@ -43,10 +43,10 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   icons: {
     icon: [
-      { url: '/icon-192.png?v=1.0.1-v33', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512.png?v=1.0.1-v33', sizes: '512x512', type: 'image/png' },
+      { url: '/icon-192.png?v=1.0.1-v35.2', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png?v=1.0.1-v35.2', sizes: '512x512', type: 'image/png' },
     ],
-    apple: '/apple-touch-icon.png?v=1.0.1-v33',
+    apple: '/apple-touch-icon.png?v=1.0.1-v35.2',
   },
 };
 
@@ -56,7 +56,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#2563eb',
+  themeColor: '#1f3a8a',
   colorScheme: 'light',
 };
 
@@ -71,6 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('vicit_token'))document.documentElement.dataset.auth='1'}catch(e){}` }} />
       </head>
       <body className="min-h-screen">
+        <div className="dhq-stripe" aria-hidden="true" />
         <BrandProvider>
           <BackgroundArt />
           <SplashScreen />

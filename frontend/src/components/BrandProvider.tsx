@@ -75,6 +75,10 @@ export default function BrandProvider({ children }: { children: ReactNode }) {
           footerCreditEnabled: agency?.footerCreditEnabled !== false,
           footerCreditMobileMode: agency?.footerCreditMobileMode === 'STATIC' ? 'STATIC' : 'FLOATING',
           assetVersion: agency?.assetVersion || DEFAULT_BRANDING.assetVersion,
+          stripeRed: agency?.stripeRed || DEFAULT_BRANDING.stripeRed,
+          stripeNavy: agency?.stripeNavy || DEFAULT_BRANDING.stripeNavy,
+          stripeSky: agency?.stripeSky || DEFAULT_BRANDING.stripeSky,
+          stripeLeaf: agency?.stripeLeaf || DEFAULT_BRANDING.stripeLeaf,
         }, identityScope());
       } else {
         const res = await fetch(`${API_URL}/branding/public`, { cache: 'no-store' });
@@ -93,6 +97,10 @@ export default function BrandProvider({ children }: { children: ReactNode }) {
             footerCreditEnabled: pub.footerCreditEnabled !== false,
             footerCreditMobileMode: pub.footerCreditMobileMode === 'STATIC' ? 'STATIC' : 'FLOATING',
             assetVersion: pub.assetVersion || DEFAULT_BRANDING.assetVersion,
+            stripeRed: pub.stripeRed || DEFAULT_BRANDING.stripeRed,
+            stripeNavy: pub.stripeNavy || DEFAULT_BRANDING.stripeNavy,
+            stripeSky: pub.stripeSky || DEFAULT_BRANDING.stripeSky,
+            stripeLeaf: pub.stripeLeaf || DEFAULT_BRANDING.stripeLeaf,
           }, 'public');
         }
       }

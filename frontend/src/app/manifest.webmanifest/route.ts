@@ -16,11 +16,11 @@ export async function GET() {
   } catch {
     /* fall back to defaults */
   }
-  const name = b.name || process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog';
-  const theme = b.primaryColor || '#2563eb';
-  const bg = b.secondaryColor || '#1e40af';
+  const name = b.name || process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit';
+  const theme = b.primaryColor || '#1f3a8a';
+  const bg = b.secondaryColor || '#2b9fe0';
   const manifest = {
-    id: '/?v=1.0.1-v33',
+    id: '/?v=1.0.1-v35.2',
     name,
     short_name: name.length > 12 ? name.split(/\s+/)[0].slice(0, 12) : name,
     description: `${name} · Visitor Access & Exit Control`,
@@ -33,13 +33,13 @@ export async function GET() {
     theme_color: theme,
     categories: ['business', 'productivity', 'security'],
     icons: [
-      { src: '/icon-192.png?v=1.0.1-v33', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512.png?v=1.0.1-v33', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icon-maskable-512.png?v=1.0.1-v33', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icon-192.png?v=1.0.1-v35.2', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png?v=1.0.1-v35.2', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-512.png?v=1.0.1-v35.2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
-      { name: 'Scan at gate', url: '/gate', icons: [{ src: '/icon-192.png?v=1.0.1-v33', sizes: '192x192' }] },
-      { name: 'New invite', url: '/invite/new', icons: [{ src: '/icon-192.png?v=1.0.1-v33', sizes: '192x192' }] },
+      { name: 'Scan at gate', url: '/gate', icons: [{ src: '/icon-192.png?v=1.0.1-v35.2', sizes: '192x192' }] },
+      { name: 'New invite', url: '/invite/new', icons: [{ src: '/icon-192.png?v=1.0.1-v35.2', sizes: '192x192' }] },
     ],
   };
   return new NextResponse(JSON.stringify(manifest), {

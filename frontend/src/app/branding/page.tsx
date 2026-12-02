@@ -41,12 +41,13 @@ import {
   autoOnPrimaryColor,
   contrastRatio,
   CONTRAST_MIN,
+  DEFAULT_STRIPE,
   logoSrc,
   resolveOnPrimaryColor,
 } from '@/lib/brand';
 
 const PRESETS = [
-  ['#2563eb', '#1e40af'],
+  ['#1f3a8a', '#2b9fe0'],
   ['#0f766e', '#134e4a'],
   ['#7c3aed', '#4c1d95'],
   ['#be123c', '#881337'],
@@ -170,8 +171,8 @@ export default function BrandingPage() {
   const [form, setForm] = useState({
     name: '',
     logoUrl: '',
-    primaryColor: '#2563eb',
-    secondaryColor: '#1e40af',
+    primaryColor: '#1f3a8a',
+    secondaryColor: '#2b9fe0',
     primaryTextColor: '',
     emailIconBg: '#ffffff',
     customDomain: '',
@@ -198,8 +199,8 @@ export default function BrandingPage() {
         const f = {
           name: b.name || '',
           logoUrl: b.logoUrl || '',
-          primaryColor: b.primaryColor || '#2563eb',
-          secondaryColor: b.secondaryColor || '#1e40af',
+          primaryColor: b.primaryColor || '#1f3a8a',
+          secondaryColor: b.secondaryColor || '#2b9fe0',
           primaryTextColor: b.primaryTextColor || '',
           emailIconBg: b.emailIconBg || '#ffffff',
           customDomain: b.customDomain || '',
@@ -497,7 +498,7 @@ export default function BrandingPage() {
             <label className="block">
               <span className="label">
                 Minimum contractor pass (days)
-                <InfoTip text="Platform-wide. A contractor ID card must be valid for at least this many days. Applies to every agency." size={12} />
+                <InfoTip text="A contractor ID card must be valid for at least this many days." size={12} />
               </span>
               <input
                 type="number"
@@ -556,7 +557,12 @@ function SignInSettings() {
     loginTitle: 'Defence Headquarters',
     loginLogoVisible: true,
     superAdminCanInvite: true,
+    features: { dispatch: true, attendance: true, contractors: true },
     profileTemplates: mergeTemplates(null) as ProfileTemplates,
+    stripeRed: DEFAULT_STRIPE.stripeRed,
+    stripeNavy: DEFAULT_STRIPE.stripeNavy,
+    stripeSky: DEFAULT_STRIPE.stripeSky,
+    stripeLeaf: DEFAULT_STRIPE.stripeLeaf,
   });
   const [agencies, setAgencies] = useState<any[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -567,6 +573,9 @@ function SignInSettings() {
   const [clearing, setClearing] = useState(false);
   const logoRef = useRef<HTMLInputElement>(null);
   const markRef = useRef<HTMLInputElement>(null);
+  const { brand } = useBrand();
+  const brandRef = useRef(brand);
+  brandRef.current = brand;
 
   useEffect(() => {
     api.platformBranding().then((b) => {
@@ -586,10 +595,30 @@ function SignInSettings() {
         loginTitle: b.loginTitle || 'Defence Headquarters',
         loginLogoVisible: b.loginLogoVisible !== false,
         superAdminCanInvite: b.superAdminCanInvite !== false,
+        features: { dispatch: b.featureDispatch !== false, attendance: b.featureAttendance !== false, contractors: b.featureContractors !== false },
         profileTemplates: mergeTemplates(b.profileTemplates),
+        stripeRed: b.stripeRed || DEFAULT_STRIPE.stripeRed,
+        stripeNavy: b.stripeNavy || DEFAULT_STRIPE.stripeNavy,
+        stripeSky: b.stripeSky || DEFAULT_STRIPE.stripeSky,
+        stripeLeaf: b.stripeLeaf || DEFAULT_STRIPE.stripeLeaf,
       });
       if (Array.isArray(b.agencies)) setAgencies(b.agencies);
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = (name: string, value: string, fallback: string) => {
+      root.style.setProperty(name, /^#[0-9a-f]{6}$/i.test(value) ? value : fallback);
+    };
+    apply('--dhq-red', form.stripeRed, DEFAULT_STRIPE.stripeRed);
+    apply('--dhq-navy', form.stripeNavy, DEFAULT_STRIPE.stripeNavy);
+    apply('--dhq-sky', form.stripeSky, DEFAULT_STRIPE.stripeSky);
+    apply('--dhq-leaf', form.stripeLeaf, DEFAULT_STRIPE.stripeLeaf);
+  }, [form.stripeRed, form.stripeNavy, form.stripeSky, form.stripeLeaf]);
+
+  useEffect(() => {
+    return () => applyBranding(brandRef.current);
   }, []);
 
   async function save(e: React.FormEvent) {
@@ -635,6 +664,29 @@ function SignInSettings() {
 
   return (
     <form onSubmit={save} className="mt-6 space-y-4 pb-28">
+      <Section icon={<Palette size={16} />} title="Top stripe" info="The four-colour bar at the top of every screen." applies={['All pages']}>
+        <div className="overflow-hidden rounded-xl ring-1 ring-slate-200">
+          <div className="flex h-[30px]">
+            <span className="flex-1" style={{ background: form.stripeRed }} />
+            <span className="flex-1" style={{ background: form.stripeNavy }} />
+            <span className="flex-1" style={{ background: form.stripeSky }} />
+          </div>
+          <div className="h-[15px]" style={{ background: form.stripeLeaf }} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <ColorField label="Red" value={form.stripeRed} onChange={(v) => setForm({ ...form, stripeRed: v })} tip="Left third of the top bar" />
+          <ColorField label="Navy" value={form.stripeNavy} onChange={(v) => setForm({ ...form, stripeNavy: v })} tip="Middle third of the top bar" />
+          <ColorField label="Sky" value={form.stripeSky} onChange={(v) => setForm({ ...form, stripeSky: v })} tip="Right third of the top bar" />
+          <ColorField label="Leaf" value={form.stripeLeaf} onChange={(v) => setForm({ ...form, stripeLeaf: v })} tip="Green line under the top bar" />
+        </div>
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={() => setForm({ ...form, ...DEFAULT_STRIPE })}
+        >
+          <RotateCcw size={15} /> Reset to default
+        </button>
+      </Section>
       <Section icon={<LogIn size={16} />} title="Sign-in page" info="These settings are used on every login screen, regardless of the last agency that was visited." applies={['Login only']}>
         <label className="block">
           <span className="label">Title</span>
@@ -695,8 +747,8 @@ function SignInSettings() {
           <input value={form.loginLogoWidth} onChange={(e) => setForm({ ...form, loginLogoWidth: e.target.value })} className="input font-mono" placeholder="180px" />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <ColorField label="Sign-in primary" value={form.loginPrimaryColor || '#2563eb'} onChange={(v) => setForm({ ...form, loginPrimaryColor: v })} tip="Background and accents on the login page only" />
-          <ColorField label="Sign-in secondary" value={form.loginSecondaryColor || '#1e40af'} onChange={(v) => setForm({ ...form, loginSecondaryColor: v })} tip="Gradient end on the login page only" />
+          <ColorField label="Sign-in primary" value={form.loginPrimaryColor || '#1f3a8a'} onChange={(v) => setForm({ ...form, loginPrimaryColor: v })} tip="Background and accents on the login page only" />
+          <ColorField label="Sign-in secondary" value={form.loginSecondaryColor || '#2b9fe0'} onChange={(v) => setForm({ ...form, loginSecondaryColor: v })} tip="Gradient end on the login page only" />
         </div>
         <div className="flex items-center gap-4">
           <button type="button" onClick={() => markRef.current?.click()} className="btn-ghost">
@@ -711,6 +763,7 @@ function SignInSettings() {
           <label className="block"><span className="label">Opacity</span><input type="number" min={0} max={1} step={0.01} value={form.loginWatermarkOpacity} onChange={(e) => setForm({ ...form, loginWatermarkOpacity: Number(e.target.value) })} className="input font-mono !px-2" /></label>
         </div>
 
+        {agencies.length > 1 && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="label mb-1">Agency logo grid</p>
           <p className="mb-3 text-[11px] text-slate-500">Drag to reorder (or use the arrows). Hidden agencies stay off the sign-in page. Set a tile background, or Auto for the default glass / brand style. The preview below updates live.</p>
@@ -745,7 +798,7 @@ function SignInSettings() {
                     <input
                       type="color"
                       aria-label={`Tile colour for ${a.shortName || a.name}`}
-                      value={a.loginTileColor || '#2563eb'}
+                      value={a.loginTileColor || '#1f3a8a'}
                       onChange={(e) => setAgencies((list) => list.map((x) => x.id === a.id ? { ...x, loginTileColor: e.target.value } : x))}
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                     />
@@ -789,6 +842,7 @@ function SignInSettings() {
             <div className="sm:hidden"><LoginAgencyGrid agencies={agencies} variant="mobile" /></div>
           </div>
         </div>
+        )}
       </Section>
 
       <Section icon={<ShieldCheck size={16} />} title="Footer credit" info="Shown on the login screen, under the mobile navigation, and at the foot of the desktop sidebar." applies={['Login', 'Mobile footer', 'Desktop sidebar']}>
@@ -815,6 +869,27 @@ function SignInSettings() {
         </div>
       </Section>
 
+      <Section icon={<UserPlus size={16} />} title="Features" info="Off hides the menu and pages and blocks the feature for everyone. Data is kept." applies={['All users']}>
+        <div className="space-y-2" data-testid="feature-switches">
+          {([['dispatch', 'Dispatch', 'Parcels and documents through the gate'], ['attendance', 'Attendance', 'Staff QR arrivals and exits'], ['contractors', 'Contractors', 'Contractor ID cards and gate entry']] as const).map(([key, label, hint]) => {
+            const on = (form.features as any)[key] !== false;
+            return (
+              <button key={key} type="button" role="switch" aria-checked={on} data-testid={`toggle-feature-${key}`}
+                onClick={() => setForm({ ...form, features: { ...form.features, [key]: !on } })}
+                className="tile flex w-full items-center justify-between gap-3 text-left">
+                <span>
+                  <span className="block text-sm font-semibold text-slate-800">{label}</span>
+                  <span className="mt-0.5 block text-[11px] text-slate-500">{on ? `On — ${hint}.` : 'Off — hidden and blocked.'}</span>
+                </span>
+                <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-gradient-to-r from-brand-500 to-brand-700' : 'bg-slate-200'}`}>
+                  <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
       <Section icon={<UserPlus size={16} />} title="Visitor invites" info="Whether Super Admins can create new visitor invites. Their existing invites always stay visible." applies={['Super Admin']}>
         <button
           type="button"
@@ -834,11 +909,11 @@ function SignInSettings() {
         </button>
       </Section>
 
-      <Section icon={<Tag size={16} />} title="Gate pass" info="Applies to all agencies." applies={['All gates', 'Visits page']}>
+      <Section icon={<Tag size={16} />} title="Gate pass" info="Applies to every gate." applies={['All gates', 'Visits page']}>
         <GatePassProtocolSetting editable bare />
       </Section>
 
-      <Section icon={<IdCard size={16} />} title="Profile header builder" info="One set of templates for every agency. Build each line from placeholders; custom fields fill in for agencies that have them and are left out cleanly elsewhere." applies={['Dashboard greeting', 'Host profile card', 'My profile header']}>
+      <Section icon={<IdCard size={16} />} title="Profile header builder" info="One set of templates for everyone. Build each line from placeholders; custom fields fill in for agencies that have them and are left out cleanly elsewhere." applies={['Dashboard greeting', 'Host profile card', 'My profile header']}>
         <ProfileHeaderBuilder value={form.profileTemplates} onChange={(v) => setForm({ ...form, profileTemplates: v })} />
       </Section>
 

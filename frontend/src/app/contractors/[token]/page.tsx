@@ -96,8 +96,8 @@ export default function ContractorCardPage() {
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     const ctx = canvas.getContext('2d')!;
-    const p = brand.primaryColor || '#2563eb';
-    const s = brand.secondaryColor || '#1e40af';
+    const p = brand.primaryColor || '#1f3a8a';
+    const s = brand.secondaryColor || '#2b9fe0';
     const g = ctx.createLinearGradient(0, 0, width, height);
     g.addColorStop(0, p); g.addColorStop(1, s);
     ctx.fillStyle = g; ctx.fillRect(0, 0, width, height);

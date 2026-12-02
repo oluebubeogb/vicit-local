@@ -1,6 +1,6 @@
 /** Brand colour engine: turns one hex colour into a 50–950 scale of CSS variables. */
 
-export const APP_VERSION = '1.0.1-v33';
+export const APP_VERSION = '1.0.1-v35.2';
 
 export type LoginBranding = {
   logoUrl?: string | null;
@@ -33,6 +33,13 @@ export type PublicBranding = {
   login?: LoginBranding | null;
   /** v25: Super Admins / Super Admin II may create invites (default true) */
   superAdminCanInvite?: boolean;
+  /** v35: Super Admin feature switches (default on) */
+  features?: { dispatch?: boolean; attendance?: boolean; contractors?: boolean };
+  /** v35.2: Super Admin top-stripe colours (red / navy / sky / leaf) */
+  stripeRed?: string | null;
+  stripeNavy?: string | null;
+  stripeSky?: string | null;
+  stripeLeaf?: string | null;
   /** v25: platform-wide profile header templates (null = defaults) */
   profileTemplates?: any;
   agencies?: Array<{
@@ -49,12 +56,19 @@ export type PublicBranding = {
   }>;
 };
 
+export const DEFAULT_STRIPE = {
+  stripeRed: '#e3242b',
+  stripeNavy: '#1f3a8a',
+  stripeSky: '#2b9fe0',
+  stripeLeaf: '#3fa34d',
+};
+
 export const DEFAULT_BRANDING: PublicBranding = {
-  name: process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog',
-  appName: process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog',
+  name: process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit',
+  appName: process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit',
   logoUrl: null,
-  primaryColor: '#2563eb',
-  secondaryColor: '#1e40af',
+  primaryColor: '#1f3a8a',
+  secondaryColor: '#2b9fe0',
   primaryTextColor: null,
   emailIconBg: '#ffffff',
   footerCredit: "Powered by CISTECH's Vicit 1.0.1",
@@ -62,12 +76,13 @@ export const DEFAULT_BRANDING: PublicBranding = {
   footerCreditMobileMode: 'FLOATING',
   assetVersion: APP_VERSION,
   login: null,
+  ...DEFAULT_STRIPE,
 };
 
 /** Used while branding is unknown so the default Vicit mark/colours never flash. */
 export const NEUTRAL_BRANDING: PublicBranding = {
   name: '',
-  appName: process.env.NEXT_PUBLIC_APP_NAME || 'Vicit Llog',
+  appName: process.env.NEXT_PUBLIC_APP_NAME || 'DHQ Vicit',
   logoUrl: null,
   primaryColor: null,
   secondaryColor: null,
@@ -78,6 +93,7 @@ export const NEUTRAL_BRANDING: PublicBranding = {
   footerCreditMobileMode: 'FLOATING',
   assetVersion: APP_VERSION,
   login: null,
+  ...DEFAULT_STRIPE,
 };
 
 export const AUTO_ON_PRIMARY_LIGHT = '#ffffff';
@@ -174,6 +190,14 @@ export function brandCssVars(b: PublicBranding): Record<string, string> {
   vars['--brand-surface-shadow-hover'] = light
     ? '0 0 0 1px rgb(15 23 42 / 0.2), 0 14px 34px -10px rgb(15 23 42 / 0.22)'
     : '0 14px 34px -10px rgb(var(--brand-600) / 0.6)';
+  const hex = (v: string | null | undefined, fallback: string) => {
+    const rgb = hexToRgb(v);
+    return rgb ? '#' + rgb.map((n) => n.toString(16).padStart(2, '0')).join('') : fallback;
+  };
+  vars['--dhq-red'] = hex(b.stripeRed, DEFAULT_STRIPE.stripeRed);
+  vars['--dhq-navy'] = hex(b.stripeNavy, DEFAULT_STRIPE.stripeNavy);
+  vars['--dhq-sky'] = hex(b.stripeSky, DEFAULT_STRIPE.stripeSky);
+  vars['--dhq-leaf'] = hex(b.stripeLeaf, DEFAULT_STRIPE.stripeLeaf);
   return vars;
 }
 

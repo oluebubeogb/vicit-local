@@ -44,7 +44,7 @@ export default function AgencyIdentity() {
       <div className="mx-4 mb-1 mt-3 flex min-h-11 items-center gap-2.5 rounded-2xl border border-white/70 bg-white/65 px-4 py-2 shadow-[0_5px_18px_-14px_rgb(15_23_42/0.35)] backdrop-blur-md lg:hidden">
         <BrandMark size={28} glow={false} className="rounded-lg" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-bold tracking-tight text-slate-800">{brand.name || brand.appName || 'Vicit Llog'}</p>
+          <p className="truncate text-xs font-bold tracking-tight text-slate-800">{brand.name || brand.appName || 'DHQ Vicit'}</p>
           <p className="text-[9px] font-semibold uppercase tracking-[0.13em] text-slate-400">Visitor Access &amp; Exit Control</p>
         </div>
         {roleLine && (

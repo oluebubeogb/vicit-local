@@ -1,7 +1,7 @@
 /** Display labels. */
 export const ROLE_LABEL: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Agency Admin',
+  ADMIN: 'Admin',
   STAFF: 'Staff',
   GATE: 'Gate Officer',
 };

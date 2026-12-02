@@ -1,8 +1,9 @@
 {
   "name": "vicit-llog-backend",
-  "version": "1.0.1-v33",
+  "version": "1.0.1-v35.1",
   "description": "Vicit Llog Phase 1 – NestJS API",
   "scripts": {
+    "seed:dhq": "node prisma/seed-dhq.js",
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
